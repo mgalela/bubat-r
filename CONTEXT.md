@@ -52,7 +52,7 @@ Available commands — reconstruction:
 Available commands — refactoring SDLC:
 
 - `bubat-r adr <title>` — create ADR sourced from artifacts
-- `bubat-r plan <adr-id>` — generate refactor plan from ADR (issues mode: `--issues`)
+- `bubat-r plan <adr-id>` — generate refactor plan from ADR; auto-detailed at 5+ phases (issues mode: `--issues`)
 - `bubat-r plan-detail <plan-id>` — split main plan into per-phase detail files
 - `bubat-r test-plan <plan-id> [--phase <letter>]` — generate test plan companion to a plan
 - `bubat-r impact <adr-id>` — identify stale artifacts after refactor done

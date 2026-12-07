@@ -71,12 +71,21 @@ Jalur utama (mode ADR). Kalau `--issues` dipakai, jalankan juga protocol tambaha
 10. Enforce task granularity (lihat aturan di bawah).
 11. Update `${BUBATR_HOME}/STAGES/A/00-workflow-status.md`:
     - Update baris ADR di `## Active Refactoring Cycles`: isi kolom Plan = path ke plan file.
-12. Tulis ke plan file section `## Detail Plans` dengan placeholder:
-    ```markdown
-    ## Detail Plans
+12. Hitung jumlah phase di plan yang baru ditulis, lalu isi section `## Detail Plans` sesuai [Auto Detail](#auto-detail).
 
-    _Belum dibuat. Jalankan `bubat-r plan-detail <plan-id>` untuk generate per-phase detail files._
-    ```
+## Auto Detail
+
+Auto detail berlaku kalau plan punya sumber ADR (termasuk ADR + `--issues`). Plan issue-only selalu satu file dengan placeholder di bawah, berapa pun jumlah phase-nya.
+
+- **5 phase atau lebih** → otomatis jalankan seluruh Protocol [`plan-detail.md`](./plan-detail.md) terhadap plan tersebut, tanpa menunggu user. Hasil akhir: main plan sebagai index + status tracker, satu file per phase di `STAGES/overlays/plans/<plan-id>/`. Beri tahu user bahwa plan dibuat dalam bentuk detail beserta jumlah phase-nya.
+- **Kurang dari 5 phase** (atau issue-only) → tetap satu file. Tulis placeholder:
+  ```markdown
+  ## Detail Plans
+
+  _Belum dibuat. Jalankan `bubat-r plan-detail <plan-id>` untuk generate per-phase detail files._
+  ```
+
+Jumlah phase = jumlah section phase di plan final, bukan jumlah phase di `Migration Plan` ADR.
 
 ## Task Granularity Rules
 
