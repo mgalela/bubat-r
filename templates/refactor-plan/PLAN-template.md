@@ -6,6 +6,7 @@
 **Status:** ⏳ pending
 **Branch base:** `[branch name]`
 **Quality gates:** on
+**Test plan:** `STAGES/overlays/test-plans/TP-[plan-id].md`
 
 ---
 
@@ -89,7 +90,8 @@
 
 **Status:** ⏳ pending  
 **Commit SHA:** —  
-**Depends on:** none
+**Depends on:** none  
+**Test cases:** [TC-01, TC-02 — diisi bubat-r test-plan; hapus baris kalau phase tanpa TC]
 
 ### Summary
 
@@ -99,6 +101,7 @@
 
 - [ ] [target: file/symbol] [aksi konkret] — gate: [cara verifikasi]
 - [ ] [target] [aksi] — gate: [verifikasi]
+- [ ] tulis test `[TestName]` di `[path_test]` — bukti [TC-01, TC-02] — gate: `[test cmd] -run [TestName]` pass
 
 ### Acceptance
 
@@ -167,11 +170,12 @@
 
 **Status:** ⏳ pending  
 **Commit SHA:** —  
-**Depends on:** [Y]
+**Depends on:** [Y]  
+**Test cases:** [TC integration dari test plan]
 
 ### Tasks
 
-- [ ] [target: `test/integration/...`] [skenario] — gate: test ada dan memanggil service nyata
+- [ ] [target: `test/integration/...`] [skenario] — bukti [TC-xx] — gate: test ada dan memanggil service nyata
 - [ ] `[up]` → health check → `[test]` → `[down]` — gate: 0 gagal, 0 skip
 
 ### Acceptance
@@ -191,6 +195,7 @@
 - [ ] Phase A selalu additive (schema / DAO / stub) — bukan cutover
 - [ ] Tiap phase punya Acceptance criteria terukur
 - [ ] Baseline lint dan coverage terisi; tiga phase `Gate:` ada di akhir (kecuali gates off)
+- [ ] Test plan ada (atau `off — <alasan>`); tiap risk callout punya TC atau tercatat di `Di luar cakupan`
 - [ ] Rollback path jelas per phase (`git revert <sha>`)
 
 ## Checklist Akhir Tiap Phase
@@ -200,5 +205,6 @@
 - [ ] `Findings` diisi — temuan tak terduga, keputusan eksekusi
 - [ ] `Notes` diisi — catatan untuk phase berikutnya (boleh kosong)
 - [ ] Jika Findings / Notes memengaruhi phase lain: tambah satu kalimat di header phase itu — `**Baca dulu:** Phase [X] › [Findings|Notes] — [inti temuan + dampaknya]`
+- [ ] TC phase ini `PASS` di test plan — diisi verifier, bukan builder
 - [ ] Status di tabel phase status diupdate ke `✔ done` + SHA + tanggal (`✅ merged` setelah merge)
-- [ ] Plan doc di-commit di base branch, bukan branch phase: `git commit` dengan message `docs: update [slug] phase [N] results`
+- [ ] Plan doc dan test plan di-commit di base branch, bukan branch phase: `git commit` dengan message `docs: update [slug] phase [N] results`

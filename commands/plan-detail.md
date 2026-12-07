@@ -26,7 +26,7 @@ Command ini juga dijalankan otomatis oleh `bubat-r plan` kalau plan dari ADR pun
 1. Baca main plan file.
 2. Parse semua `## Phase X` sections.
 3. Buat direktori `${BUBATR_HOME}/STAGES/overlays/plans/<plan-id>/` jika belum ada.
-4. Untuk setiap phase: tulis file `phase-<letter>.md` — salin seluruh konten phase (Tasks, Acceptance, Planned changes, Executed changes, Results, Findings, Notes).
+4. Untuk setiap phase: tulis file `phase-<letter>.md` — salin seluruh konten phase (baris header `**Depends on:**`, `**Issues:**`, `**Test cases:**`, `**Baca dulu:**`, lalu Tasks, Acceptance, Planned changes, Executed changes, Results, Findings, Notes).
 5. Header tiap phase-file:
    ```markdown
    **Plan:** `STAGES/overlays/plans/<plan-id>.md`

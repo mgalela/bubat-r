@@ -1,68 +1,180 @@
 # bubat-r test-plan
 
-Generate test plan sebagai companion ke plan atau plan-detail phase.
+Generate test plan: spesifikasi perilaku yang **independen** dari plan. Plan menjawab *bagaimana mengubah kode*; test plan menjawab *bagaimana tahu hasilnya benar*. Builder (subagent `exec`) bekerja dari plan, verifier (subagent terpisah) memeriksa hasilnya terhadap test plan.
+
+Test plan hanya berguna kalau tidak mewarisi titik buta plan. Karena itu TC diturunkan dari ADR dan kode, **bukan** dari task / gate / acceptance plan. Hal yang sudah dijaga [`plan-gates.md`](./plan-gates.md) (build clean, lint, angka coverage, integration hijau) tidak diulang di sini. Test plan menentukan **perilaku apa** yang harus terbukti, bukan berapa persen.
 
 ## Intent
 
 ```text
 bubat-r test-plan <plan-id>
-bubat-r test-plan <plan-id> --phase A
+bubat-r test-plan STAGES/overlays/plans/PL-ADR-20260718-001.md
 ```
 
-- Tanpa `--phase`: generate test plan untuk seluruh plan, output ke `overlays/test-plans/TP-<plan-id>.md`
-- Dengan `--phase A`: generate test plan untuk satu phase, output ke `overlays/plans/<plan-id>/test-plan-phase-A.md` (companion ke phase file)
+Normalnya tidak perlu dipanggil manual: `bubat-r plan` menjalankannya otomatis (lihat [`plan.md`](./plan.md#test-plan)). Panggil manual untuk plan lama yang belum punya test plan.
+
+## Kapan Berlaku
+
+| Plan | Test plan |
+|---|---|
+| Mode ADR, ADR + `--issues` | wajib |
+| Issue-only | tidak dibuat — perilaku tidak berubah, dijaga test suite + `Gate: lint`. Header plan: `**Test plan:** off — issue-only` |
+| `--no-test-plan "<alasan>"` | tidak dibuat. Alasan wajib; kalau kosong, tanya user. Jangan matikan atas inisiatif sendiri. Header: `**Test plan:** off — <alasan>` |
+
+Quality gates off tidak mematikan test plan; hanya tipe TC yang dibatasi (lihat [Tipe TC](#tipe-tc)).
 
 ## Path Resolution
 
-- Input: main plan file `${BUBATR_HOME}/STAGES/overlays/plans/<plan-id>.md`
-- Input opsional: phase file `${BUBATR_HOME}/STAGES/overlays/plans/<plan-id>/phase-<X>.md`
-- Output (full plan): `${BUBATR_HOME}/STAGES/overlays/test-plans/TP-<plan-id>.md`
-- Output (per phase): `${BUBATR_HOME}/STAGES/overlays/plans/<plan-id>/test-plan-phase-<X>.md`
+Tentukan `${BUBATR_HOME}`.
+
+- Plan: `${BUBATR_HOME}/STAGES/overlays/plans/<plan-id>.md` (+ `<plan-id>/phase-<X>.md` kalau bentuk detail)
+- ADR: dari header `**Companion to:**` plan
+- Output: `${BUBATR_HOME}/STAGES/overlays/test-plans/TP-<plan-id>.md` — satu file per plan, setiap TC dipetakan ke satu phase
+
+## Batas Baca (independensi)
+
+Penulis test plan **boleh** membaca:
+
+- ADR: `Keputusan`, `Konsekuensi`, `Shape Implementasi`, `BUBAT-R Evidence Source`, `Migration Plan`
+- plan: header, `## Goal`, `### Inventory being replaced / added`, `### Explicit non-goals`, `## Risk callouts`, `## Quality gates` (untuk tahu gates on / off), tabel `Phase status`, dan per phase hanya judul, `Depends on`, `### Summary`, `### Planned changes`
+- kode: signature, contract, dan test yang sudah ada pada symbol di Inventory / Planned changes
+
+**Dilarang** membaca `### Tasks` dan `### Acceptance` plan saat menurunkan TC. Itu jalan pikir builder; kalau ikut dibaca, test plan jadi salinan plan.
+
+Saat dipanggil dari `bubat-r plan`, derivasi dijalankan oleh **subagent dengan context baru** (lihat [Protocol](#protocol) step 3), karena sesi `plan` baru saja menulis task.
+
+## Derivasi TC
+
+| Sumber | Jadi TC |
+|---|---|
+| Tiap poin `Keputusan` ADR | perilaku positif yang harus benar setelah refactor |
+| Tiap item `Inventory` yang diganti | ekuivalensi: perilaku yang bisa diamati sama dengan yang lama (input → output, error, side effect) |
+| Tiap `Risk callout` | minimal satu TC negatif / regresi yang membuktikan mitigasinya bekerja |
+| Tiap `Konsekuensi (Negatif)` | TC batas: apa yang boleh berubah, apa yang tidak |
+| Contract di kode (error yang di-return, invariant, idempotency, urutan) | TC kasus tepi: nil / kosong / duplikat / konkuren / gagal sebagian |
+| `Explicit non-goals` | TC "tidak berubah" bila non-goal itu bisa diamati (mis. format output API lama tetap) |
+
+Tiap risk callout dan tiap poin Keputusan **wajib** punya TC, atau masuk `## Di luar cakupan` dengan alasan konkret (mis. "butuh data produksi", "hanya terbukti lewat load test"). Diam-diam terlewat tidak diterima.
+
+Satu TC = satu perilaku. Expected ditulis sebagai fakta yang bisa di-assert, bukan "berjalan dengan benar".
+
+### Tipe TC
+
+| Tipe | Bukti | Kapan |
+|---|---|---|
+| `unit` | test otomatis di suite biasa | default |
+| `integration` | test di suite integration, dijalankan dengan `up` / `down` dari `quality-gates.yaml` | perilaku yang hanya nyata terhadap service sungguhan. Hanya kalau gates on; selalu dipetakan ke phase `Gate: integration` |
+| `cek` | command non-test (grep, `go list`, query skema) dengan output yang ditentukan | struktur, bukan perilaku (mis. symbol lama hilang, dependency tidak lagi diimport) |
+
+Gates off: tanpa tipe `integration`. Skenario yang butuh deployment masuk `## Di luar cakupan`.
+
+### Pemetaan ke Phase
+
+- `Phase` = phase **pertama** di mana TC itu bisa dibuktikan (perilaku sudah ada di kode). Bukan phase terakhir yang menyentuhnya.
+- Phase A additive: TC ekuivalensi biasanya belum bisa di A, kecuali untuk komponen baru yang ditambah di A.
+- TC `integration` → phase `Gate: integration`.
+- TC yang perilakunya baru lengkap setelah beberapa phase → phase paling akhir dari rangkaian itu.
+- Phase yang sudah `✔ done` / `✅ merged` (test plan untuk plan lama): jangan dipetakan ke sana. Pakai phase pending terdekat sesudahnya; TC itu jadi bukti regresi.
 
 ## Protocol
 
-1. Baca plan file (dan phase file jika `--phase` disediakan).
-2. Extract: Tasks, Acceptance criteria, Gate conditions, Risk Callouts.
-3. Derive test cases dari:
-   - Setiap **Gate** di task → TC (unit/integration level)
-   - Setiap **Acceptance** baris → TC (phase-level acceptance)
-   - Setiap **Risk Callout** → TC (regression/negative case)
-4. Tulis test plan dengan struktur:
+1. Baca plan header. Plan issue-only atau `**Test plan:** off` → berhenti, laporkan. `TP-<plan-id>.md` sudah ada → berhenti, laporkan (test plan yang berjalan tidak ditimpa; tambah TC manual kalau perlu).
+2. Validasi: plan punya ADR companion yang bisa dibaca. Tidak ada → berhenti, laporkan.
+3. Turunkan TC sesuai [Batas Baca](#batas-baca-independensi) dan [Derivasi TC](#derivasi-tc).
+   - Dipanggil dari `bubat-r plan`: spawn **satu** subagent (tanpa worktree) dengan [Prompt Penulis TC](#prompt-penulis-tc). Sesi `plan` tidak menulis TC sendiri.
+   - Dipanggil manual (`bubat-r test-plan`): kerjakan langsung, patuhi Batas Baca.
+4. Tulis `TP-<plan-id>.md` dengan [format](#format-output). Buat direktori `test-plans/` jika belum ada.
+5. Sambungkan ke plan (ini yang membuat test plan dipakai):
+   - Header plan: `**Test plan:** \`STAGES/overlays/test-plans/TP-<plan-id>.md\``.
+   - Header tiap phase yang punya TC, setelah `**Depends on:**`: `**Test cases:** TC-03, TC-07`. Bentuk detail: tulis di `phase-<X>.md`.
+   - Tiap phase **kerja** yang punya TC `unit`: tambah task penulisan test, satu task per file test (boleh mencakup beberapa TC): `- [ ] tulis test \`<TestName>\` di \`<path_test>\` — bukti TC-03, TC-04 — gate: \`<test cmd> -run <TestName>\` pass`. Builder boleh memakai nama lain asal disebut di Executed changes.
+   - Phase `Gate: integration`: tambah task skenario untuk tiap TC `integration`.
+   - TC `cek`: tidak perlu task; verifier menjalankan command-nya.
+6. Task tambahan tunduk pada [Phase Size Limit](./plan.md#phase-size-limit).
+   - Dari `bubat-r plan`: split phase dijalankan sesudah step ini, jadi aman. Setelah huruf phase diurutkan ulang, kolom `Phase` dan header TC di test plan **wajib** ikut diganti.
+   - Manual: phase yang jadi lebih dari 10 task → jangan pecah sendiri, laporkan ke user dan sarankan dipecah.
+7. Update `${BUBATR_HOME}/STAGES/A/00-workflow-status.md` › `## Active Refactoring Cycles`: kolom `Test Plan` = path TP (tambah kolom kalau belum ada, baris lain diisi `—`).
+8. Laporkan: jumlah TC per tipe, per phase, jumlah risk callout yang tercakup, dan isi `## Di luar cakupan`.
+
+## Prompt Penulis TC
+
+```text
+Tulis test case untuk plan <path plan>, ADR <path ADR>. Output: kembalikan isi
+section `## Test Cases` dan `## Di luar cakupan` sesuai commands/test-plan.md
+(format TC dan aturan Derivasi TC). Jangan tulis file.
+
+Aturan:
+- DILARANG memakai git worktree. Jangan spawn subagent lain. Jangan ubah file apa pun.
+- Boleh dibaca: ADR (Keputusan, Konsekuensi, Shape Implementasi, BUBAT-R Evidence Source,
+  Migration Plan); plan (header, Goal, Inventory, non-goals, Risk callouts, Quality gates,
+  tabel Phase status, dan per phase hanya judul, Depends on, Summary, Planned changes);
+  kode pada symbol di Inventory / Planned changes.
+- DILARANG membaca `### Tasks` dan `### Acceptance` plan.
+- Tujuanmu menemukan perilaku yang bisa salah, bukan meringkas plan. Utamakan kasus negatif,
+  kasus tepi, dan ekuivalensi perilaku lama vs baru.
+- Tiap risk callout dan tiap poin Keputusan: minimal satu TC, atau masuk Di luar cakupan
+  dengan alasan konkret.
+- Gates <on|off>. Off: tanpa tipe integration.
+- Petakan tiap TC ke satu phase sesuai aturan Pemetaan ke Phase.
+
+Jawaban akhir: isi dua section itu saja, lalu satu baris ringkasan jumlah TC per phase.
+```
+
+## Format Output
 
 ```markdown
-# Test Plan: <plan-id> [Phase X]
+# Test Plan: <plan-id>
 
 **Companion to:** `STAGES/overlays/plans/<plan-id>.md`
-**Phase:** [All | A — <title>]
+**ADR:** `STAGES/overlays/adrs/<adr-file>.md`
 **Generated by:** `bubat-r test-plan`
 **Date:** YYYY-MM-DD
-**Execution status:** PENDING
+**Execution status:** ⏳ pending
 
-## Pre-conditions
+## Status TC
 
-[Derived dari plan header + Depends on]
+| TC | Phase | Tipe | Sumber | Bukti | Status | SHA |
+|---|---|---|---|---|---|---|
+| TC-01 | B | unit | Keputusan #1 | `TestLedger_PostEntry` | ⏳ pending | — |
+| TC-02 | B | unit | Risk: saldo negatif | `TestLedger_RejectNegative` | ⏳ pending | — |
+| TC-03 | C | cek | Inventory: `legacyPost()` | `grep -rn 'legacyPost' .` kosong | ⏳ pending | — |
+| TC-04 | F | integration | Risk: koneksi DWH putus | `TestDWH_Reconnect` | ⏳ pending | — |
 
 ## Test Cases
 
-### TC-01: <derived dari gate/acceptance>
+### TC-01: <perilaku, satu kalimat>
 
-**Input:** ...
-**Expected:** ...
+**Phase:** B — <judul>
+**Tipe:** unit
+**Sumber:** ADR › Keputusan #1
+**Given:** <state awal konkret>
+**When:** <aksi / input konkret>
+**Expected:** <hasil yang di-assert: nilai, error, side effect>
+**Bukti (rencana):** `TestLedger_PostEntry` di `ledger/post_test.go`
 **Pass criteria:**
 
-- [ ] ...
+- [ ] test ada dan assertion-nya memeriksa Expected di atas (bukan hanya "tidak error")
+- [ ] `go test ./ledger -run TestLedger_PostEntry` pass
+
+## Di luar cakupan
+
+| Item | Sumber | Alasan |
+|---|---|---|
 
 ## Deviation Log
 
-| TC  | Status | Deviasi | Catatan |
-| --- | ------ | ------- | ------- |
+| TC | Phase | Status | Deviasi | Catatan |
+|---|---|---|---|---|
 ```
 
-5. Update main plan `## Detail Plans` (atau phase file header): tambah link ke test plan.
-6. Catat di `00-workflow-status.md` kolom baru `Test Plan` jika test plan full (bukan per-phase).
+- Kolom `Phase` di `## Status TC` hanya huruf phase. Kolom `Status`: `⏳ pending`, `PASS`, `FAIL`, `BLOCKED`, `WAIVED`.
+- Status `PASS` / `FAIL` / `BLOCKED` hanya diisi verifier (lihat [`exec.md` › Verifier](./exec.md#verifier)). `WAIVED` hanya atas keputusan user, alasannya ditulis di Deviation Log.
+- `**Execution status:**`: `⏳ pending` → `🚧 in progress` (TC pertama diverifikasi) → `✔ pass` (semua `PASS` / `WAIVED`) atau `❌ fail`. Diisi koordinator `exec`.
 
 ## Rule
 
 ```text
-test-plan adalah executable checklist — bukan deskripsi. Setiap TC harus punya Pass criteria terukur.
+plan bilang cara membangun, test plan bilang cara membuktikan. Yang membangun bukan yang membuktikan.
 ```
+
+Setiap TC wajib punya Expected yang bisa di-assert dan Pass criteria yang terukur.
