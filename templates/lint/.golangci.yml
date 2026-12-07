@@ -4,6 +4,7 @@
 #   1. ganti semua `CHANGE_ME_MODULE` dengan nama module di go.mod
 #   2. sesuaikan glob depguard dengan layout project
 #      (default: `internal/<domain>/{model,service,handler,...}.go`)
+#      dan ganti `CHANGE_ME_RULE.go` dengan file aturan bisnis project
 #
 # Cara pakai:
 #   golangci-lint run                     # seluruh modul
@@ -142,11 +143,7 @@ linters:
           list-mode: lax
           files:
             - "**/internal/*/model.go"
-            - "**/internal/*/installment.go"
-            - "**/internal/*/eligibility.go"
-            - "**/internal/*/condition.go"
-            - "**/internal/*/allocation.go"
-            - "**/internal/*/approved_guard.go"
+            - "**/internal/*/CHANGE_ME_RULE.go"   # file aturan bisnis murni; satu baris per file
             - "**/internal/*/invariant_guard.go"
           deny:
             - pkg: "net/http"
