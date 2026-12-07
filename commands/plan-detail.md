@@ -12,7 +12,7 @@ bubat-r plan-detail STAGES/overlays/plans/PL-ADR-20260718-001.md
 
 `<plan-id>` adalah filename tanpa extension, atau path ke plan file.
 
-Command ini juga dijalankan otomatis oleh `bubat-r plan` kalau plan dari ADR punya 5 phase atau lebih (lihat [`plan.md`](./plan.md#auto-detail)).
+Command ini juga dijalankan otomatis oleh `bubat-r plan` kalau plan dari ADR punya 5 phase kerja atau lebih (lihat [`plan.md`](./plan.md#auto-detail)).
 
 ## Path Resolution
 

@@ -1,0 +1,17 @@
+# bubat-r quality gates. Salin ke ${BUBATR_HOME}/quality-gates.yaml, isi sesuai project.
+# Semua command dijalankan dari root project target.
+
+lint:
+  command: "golangci-lint run ./..."   # harus exit 0 dengan 0 temuan
+
+coverage:
+  command: "go test -coverprofile=coverage.out ./... && go tool cover -func=coverage.out"
+  min_percent: 90                      # package yang disentuh plan harus di atas angka ini
+
+integration:
+  compose_file: "docker-compose.test.yml"
+  up: "docker compose -f docker-compose.test.yml up -d --build"
+  health_check: "curl -fsS http://localhost:8080/healthz"
+  health_timeout_seconds: 120
+  test: "go test -tags=integration -v ./test/integration/..."
+  down: "docker compose -f docker-compose.test.yml down"

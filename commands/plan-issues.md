@@ -150,7 +150,7 @@ Berlaku untuk Kasus 2 (issues tanpa ADR). Urutan phase deterministik:
    3. dalam severity sama: `occurrences` kecil → besar (menang cepat duluan).
    Satu bucket = satu phase. Bucket >12 task dipecah jadi phase berurutan (`C`, `D`, ...), pemecahan per direktori — bukan per occurrence acak.
 
-3. **Phase terakhir — enforce gate.**
+3. **Phase terakhir — enforce gate.** Kalau quality gates aktif, phase ini adalah `Gate: lint` di [`plan-gates.md`](./plan-gates.md#3-phase-penutup), disusul `Gate: coverage` dan `Gate: integration`.
    Isi: naikkan CI lint jadi blocking, hapus baseline/suppression sementara yang ditambah di Phase A.
    Gate: `<lint cmd>` exit 0 tanpa allowlist.
 

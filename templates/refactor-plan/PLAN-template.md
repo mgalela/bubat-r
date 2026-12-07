@@ -5,6 +5,7 @@
 **Date opened:** YYYY-MM-DD
 **Status:** ⏳ pending
 **Branch base:** `[branch name]`
+**Quality gates:** on
 
 ---
 
@@ -22,6 +23,19 @@
 
 - Jangan [X]
 - Jangan [Y]
+
+---
+
+## Quality gates
+
+**Config:** `quality-gates.yaml` — aturan: `commands/plan-gates.md`
+
+| Gate | Command | Baseline | Target |
+|---|---|---|---|
+| Lint | `[cmd]` | [N] temuan | 0 |
+| Coverage `[package]` | `[cmd]` | [N]% | > 90% |
+| Coverage total repo | `[cmd]` | [N]% | >= baseline |
+| Integration | `[up cmd]` + `[test cmd]` | belum dijalankan | 0 gagal, 0 skip |
 
 ---
 
@@ -111,6 +125,16 @@
 
 ---
 
+## Phase [X] — Gate: lint
+
+## Phase [Y] — Gate: coverage
+
+## Phase [Z] — Gate: integration
+
+[Struktur section sama dengan Phase A. Isi: `commands/plan-gates.md`. Hapus kalau quality gates off.]
+
+---
+
 ## Checklist Sebelum Mulai
 
 - [ ] Companion ADR sudah ada dan Status bukan `IMPLEMENTED`
@@ -120,6 +144,7 @@
 - [ ] Branch strategy table diisi lengkap
 - [ ] Phase A selalu additive (schema / DAO / stub) — bukan cutover
 - [ ] Tiap phase punya Acceptance criteria terukur
+- [ ] Baseline lint dan coverage terisi; tiga phase `Gate:` ada di akhir (kecuali gates off)
 - [ ] Rollback path jelas per phase (`git revert <sha>`)
 
 ## Checklist Akhir Tiap Phase

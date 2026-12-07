@@ -6,6 +6,8 @@ Sumber utama tetap ADR. Issue files (mis. output [`lint-to-issues`](~/.claude/sk
 
 > **Mode `--issues`:** semua aturan issue (flags, protocol tambahan, parsing, phase derivation, gate command, lint config, coverage) ada di [`commands/plan-issues.md`](./plan-issues.md). File ini hanya jalur ADR murni.
 
+> **Quality gates:** setiap plan wajib memuat gate lint, coverage, dan integration test sesuai [`commands/plan-gates.md`](./plan-gates.md). Baca file itu sebelum menulis plan. Opt-out: `--no-gates "<alasan>"`.
+
 ## Intent
 
 ```text
@@ -68,7 +70,7 @@ Jalur utama (mode ADR). Kalau `--issues` dipakai, jalankan juga protocol tambaha
 7. Buat direktori `${BUBATR_HOME}/STAGES/overlays/plans/` jika belum ada.
 8. Tulis refactor plan.
 9. Enforce Phase A rule: Phase A di generated plan selalu additive (schema / stub / DAO). Jika ADR Migration Plan Phase A bukan additive, tambah note di task: `⚠️ Pastikan phase ini additive — jangan cutover di Phase A.`
-10. Enforce task granularity, lalu batas ukuran phase (lihat aturan di bawah).
+10. Terapkan [quality gates](./plan-gates.md) (config, baseline, tiga lapis), lalu enforce task granularity dan batas ukuran phase (lihat aturan di bawah).
 11. Update `${BUBATR_HOME}/STAGES/A/00-workflow-status.md`:
     - Update baris ADR di `## Active Refactoring Cycles`: isi kolom Plan = path ke plan file.
 12. Hitung jumlah phase di plan yang baru ditulis, lalu isi section `## Detail Plans` sesuai [Auto Detail](#auto-detail).
@@ -77,15 +79,15 @@ Jalur utama (mode ADR). Kalau `--issues` dipakai, jalankan juga protocol tambaha
 
 Auto detail berlaku kalau plan punya sumber ADR (termasuk ADR + `--issues`). Plan issue-only selalu satu file dengan placeholder di bawah, berapa pun jumlah phase-nya.
 
-- **5 phase atau lebih** → otomatis jalankan seluruh Protocol [`plan-detail.md`](./plan-detail.md) terhadap plan tersebut, tanpa menunggu user. Hasil akhir: main plan sebagai index + status tracker, satu file per phase di `STAGES/overlays/plans/<plan-id>/`. Beri tahu user bahwa plan dibuat dalam bentuk detail beserta jumlah phase-nya.
-- **Kurang dari 5 phase** (atau issue-only) → tetap satu file. Tulis placeholder:
+- **5 phase kerja atau lebih** → otomatis jalankan seluruh Protocol [`plan-detail.md`](./plan-detail.md) terhadap plan tersebut, tanpa menunggu user. Hasil akhir: main plan sebagai index + status tracker, satu file per phase di `STAGES/overlays/plans/<plan-id>/`. Beri tahu user bahwa plan dibuat dalam bentuk detail beserta jumlah phase-nya.
+- **Kurang dari 5 phase kerja** (atau issue-only) → tetap satu file. Tulis placeholder:
   ```markdown
   ## Detail Plans
 
   _Belum dibuat. Jalankan `bubat-r plan-detail <plan-id>` untuk generate per-phase detail files._
   ```
 
-Jumlah phase = jumlah section phase di plan final, bukan jumlah phase di `Migration Plan` ADR.
+Jumlah phase kerja = jumlah section phase di plan final **tanpa** phase berjudul `Gate:`, bukan jumlah phase di `Migration Plan` ADR. Kalau plan jadi bentuk detail, phase `Gate:` ikut dapat file sendiri.
 
 ## Task Granularity Rules
 

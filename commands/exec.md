@@ -15,13 +15,13 @@ bubat-r exec STAGES/overlays/plans/PL-ADR-20260718-001.md A-C
 
 Phase memakai satu huruf `A`–`Z` (lihat [`plan.md`](./plan.md#phase-size-limit), huruf diurutkan ulang setelah phase dipecah). Rentang `A-C` inklusif, urut alfabet. Huruf yang tidak ada di plan: berhenti, laporkan.
 
-Menjalankan command ini berarti user mengizinkan: spawn subagent, ubah kode sesuai plan, dan commit per phase. Push, merge, dan deploy **tidak** termasuk.
+Menjalankan command ini berarti user mengizinkan: spawn subagent, ubah kode sesuai plan, dan commit per phase. Push, merge, dan deploy **tidak** termasuk. Build, up, dan down container test lokal yang ditunjuk `quality-gates.yaml` **boleh** (lihat [`plan-gates.md`](./plan-gates.md#integration)); itu bukan deploy.
 
 ## Aturan Keras
 
 - **Dilarang memakai git worktree.** Jangan spawn subagent dengan `isolation: "worktree"`, jangan jalankan `git worktree`. Semua kerja di working tree utama. Aturan ini wajib ditulis di setiap prompt subagent.
 - **Berurutan, tidak paralel.** Working tree dipakai bersama: satu subagent selesai dulu, baru spawn berikutnya.
-- **Gate tidak boleh dilonggarkan.** Jangan hapus, skip, atau ubah test / acceptance criteria supaya hijau.
+- **Gate tidak boleh dilonggarkan.** Jangan hapus, skip, atau ubah test / acceptance criteria supaya hijau. Berlaku juga semua larangan di [`plan-gates.md` › Anti-Akal](./plan-gates.md#anti-akal).
 - **Tidak pernah** `--no-verify` atau `--no-gpg-sign`.
 
 ## Path Resolution
@@ -37,7 +37,7 @@ Kalau tidak ada phase file, sumber phase adalah section `## Phase <X>` di plan f
 
 ## Protocol Koordinator
 
-Koordinator hanya membaca header plan, tabel `Phase status`, `Branch strategy`, dan `Depends on`. Jangan baca isi phase dan jangan kerjakan task sendiri — itu tugas subagent.
+Koordinator hanya membaca header plan, `Quality gates`, tabel `Phase status`, `Branch strategy`, dan `Depends on`. Jangan baca isi phase dan jangan kerjakan task sendiri — itu tugas subagent.
 
 Pengecualian: cek mekanis atas section Tasks dan Acceptance (hitung item, cari `- [ ]` tersisa) lewat grep / awk, tanpa membaca isinya:
 
@@ -57,9 +57,9 @@ Tanpa phase file, potong dulu section phase dari plan file: `awk '/^## Phase <X>
    - Phase yang diminta lewat argumen tapi sudah `✔ done` / `✅ merged`: jangan dijalankan ulang, laporkan ke user.
    - Ukuran phase: hitung item task di section Tasks (cukup hitung, jangan baca isinya). Lebih dari 10 (lihat [`plan.md`](./plan.md#phase-size-limit)): peringatkan user, sarankan dipecah, tunggu keputusan.
 3. Untuk setiap phase, urut sesuai dependency:
-   a. Siapkan branch (lihat [Branch](#branch)), lalu catat `PRE=$(git rev-parse HEAD)`. Tandai `🚧 in progress` di tabel `Phase status`.
+   a. Siapkan branch (lihat [Branch](#branch)), lalu catat `PRE=$(git rev-parse HEAD)` dan `sha256sum` `quality-gates.yaml` (jika ada). Tandai `🚧 in progress` di tabel `Phase status`.
    b. Spawn satu subagent dengan [Prompt Subagent](#prompt-subagent). Tunggu sampai selesai. Jika lapor `PARTIAL`: ikuti [Resume](#resume) dulu, baru lanjut ke c.
-   c. Verifikasi laporan, jangan percaya begitu saja: branch aktif = branch phase (`git branch --show-current`), commit SHA baru di branch ini (`git log --format=%H $PRE..HEAD` memuatnya), tidak ada commit yang menyentuh `${BUBATR_HOME}` (`git diff --stat $PRE..HEAD -- ${BUBATR_HOME}` kosong), `git status` bersih di luar `${BUBATR_HOME}`, tidak ada `- [ ]` tersisa di section Tasks dan Acceptance phase itu, `git worktree list` tidak bertambah.
+   c. Verifikasi laporan, jangan percaya begitu saja: branch aktif = branch phase (`git branch --show-current`), commit SHA baru di branch ini (`git log --format=%H $PRE..HEAD` memuatnya), tidak ada commit yang menyentuh `${BUBATR_HOME}` (`git diff --stat $PRE..HEAD -- ${BUBATR_HOME}` kosong), `git status` bersih di luar `${BUBATR_HOME}`, tidak ada `- [ ]` tersisa di section Tasks dan Acceptance phase itu, `git worktree list` tidak bertambah, hash `quality-gates.yaml` sama, tidak ada suppression baru (`git diff $PRE..HEAD | grep -nE '^\+.*(nolint|eslint-disable|noqa|#\[allow|rubocop:disable|shellcheck disable)'` kosong, kecuali yang diizinkan task) dan config linter / coverage tidak berubah (`git diff --name-only $PRE..HEAD`), kecuali perubahan yang diminta task.
    d. Update status phase ke `✔ done` + SHA + tanggal di tabel `Phase status`, header `**Status:**` / `**Commit SHA:**` phase, dan tabel `Detail Plans` (jika ada). `✅ merged` hanya jika sudah benar-benar merge.
    e. Jangan commit dokumen plan. Lihat [State Plan](#state-plan).
 4. Berhenti (lihat [Kondisi Berhenti](#kondisi-berhenti)) atau lanjut ke phase berikutnya.
@@ -100,7 +100,13 @@ Branch: <nama branch> (sudah aktif, jangan buat atau pindah branch).
 Aturan:
 - Kerja langsung di working tree ini. DILARANG memakai git worktree.
 - Jangan spawn subagent lain.
-- Sebelum mulai, baca: file phase, Goal, non-goals, dan Risk callouts di plan.
+- Sebelum mulai, baca: file phase, Goal, non-goals, Quality gates, dan Risk callouts di plan.
+- Dilarang demi meloloskan gate: menambah suppression lint, mengubah config linter / coverage
+  atau `quality-gates.yaml`, menulis test tanpa assertion berarti, skip atau hapus test.
+  Pengecualian hanya yang tertulis eksplisit di task.
+- Integration test: rebuild image dari kode ini, hanya container test lokal dari
+  `quality-gates.yaml`, jangan hapus volume, matikan hanya yang kamu nyalakan. Container tidak
+  sehat atau endpoint bukan lokal: BLOCKED. Dilarang mengganti dengan mock. Test ter-skip = gagal.
 - Kalau phase ini punya baris `**Baca dulu:**`, baca bagian yang ditunjuk, hanya itu.
   Selain itu jangan baca phase lain. Membuka file phase lain hanya boleh untuk
   menambah baris `**Baca dulu:**` (lihat di bawah).
