@@ -15,7 +15,7 @@ bubat-r exec STAGES/overlays/plans/PL-ADR-20260718-001.md A-C
 
 Phase memakai satu huruf `A`–`Z` (lihat [`plan.md`](./plan.md#phase-size-limit), huruf diurutkan ulang setelah phase dipecah). Rentang `A-C` inklusif, urut alfabet. Huruf yang tidak ada di plan: berhenti, laporkan.
 
-Menjalankan command ini berarti user mengizinkan: spawn subagent (builder dan verifier), ubah kode sesuai plan, dan commit per phase. Push, merge, dan deploy **tidak** termasuk. Build, up, dan down container test lokal milik compose project `integration.project` di `quality-gates.yaml` **boleh** (lihat [`plan-gates.md`](./plan-gates.md#integration)); itu bukan deploy. Izin ini tidak berlaku kalau header plan `**Quality gates:** off`.
+Menjalankan command ini berarti user mengizinkan: spawn subagent (builder dan verifier), ubah kode sesuai plan, dan commit per phase. Push, merge, dan deploy **tidak** termasuk. Build, up, dan down deployment test lokal milik `integration` di `quality-gates.yaml` **boleh** (lihat [`plan-gates.md`](./plan-gates.md#integration)); itu bukan deploy. Izin ini tidak berlaku kalau header plan `**Quality gates:** off`. Izin ini juga **tidak** mencakup `environment.external_writes`: tulisan itu butuh persetujuan user tiap run, sebelum spawn subagent yang akan memicunya.
 
 ## Aturan Keras
 
@@ -36,7 +36,7 @@ Kalau tidak ada phase file, sumber phase adalah section `## Phase <X>` di plan f
 
 ## Protocol Koordinator
 
-Koordinator hanya membaca header plan (termasuk `**Test plan:**`, `**Profil:**`, `**Verify:**`, `**Model:**`, `**Effort:**`), `Quality gates`, tabel `Phase status`, `Branch strategy`, dan `Depends on`. Jangan baca isi phase atau isi TC, dan jangan kerjakan task sendiri — itu tugas subagent.
+Koordinator hanya membaca header plan (termasuk `**Test plan:**`, `**Profil:**`, `**Verify:**`, `**Model:**`, `**Effort:**`), `Quality gates`, `quality-gates.yaml`, tabel `Phase status`, `Branch strategy`, dan `Depends on`. Jangan baca isi phase atau isi TC, dan jangan kerjakan task sendiri — itu tugas subagent.
 
 Pengecualian: cek mekanis atas section Tasks dan Acceptance (hitung item, cari `- [ ]` tersisa), atas tabel `## Status TC` test plan, dan atas baris `**Command:**` / `**Expect:**` TC `cek` (lihat [TC cek](#tc-cek)), lewat grep / awk, tanpa membaca isinya:
 
@@ -71,6 +71,7 @@ Tanpa phase file, potong dulu section phase dari plan file: `awk '/^## Phase <X>
    - Phase yang diminta lewat argumen tapi sudah `✔ done` / `✅ merged`: jangan dijalankan ulang, laporkan ke user.
    - Ukuran phase: hitung item task di section Tasks (cukup hitung, jangan baca isinya). Lebih dari 10 (lihat [`plan.md`](./plan.md#phase-size-limit)): peringatkan user, sarankan dipecah, tunggu keputusan.
    - Test plan: header `**Test plan:**` berisi path → file harus ada. Tidak ada: berhenti, laporkan. Header `off — <alasan>` → jalan tanpa verifier. Header tidak ada sama sekali (plan lama) dan plan bersumber ADR: tanya user — generate dulu dengan `bubat-r test-plan <plan-id>`, atau jalan tanpa verifier.
+   - Gates on: jalankan `environment.requires` — `for: test` selalu, `for: integration` kalau daftar eksekusi memuat phase `Gate: integration`. Gagal: berhenti sebelum spawn apa pun, laporkan prasyarat mana. Jangan mematikan proses atau container untuk meloloskannya.
    - Verify `final` dan ada phase `✅ merged` sementara test plan belum `✔ pass`: peringatkan user (phase sudah di-merge sebelum verifikasi final), lanjut.
 3. Untuk setiap phase, urut sesuai dependency:
    a. Siapkan branch (lihat [Branch](#branch)), lalu catat `PRE=$(git rev-parse HEAD)` dan, kalau gates on, `sha256sum ${BUBATR_HOME}/quality-gates.yaml`. Tandai `🚧 in progress` di tabel `Phase status`.
@@ -82,7 +83,7 @@ Tanpa phase file, potong dulu section phase dari plan file: `awk '/^## Phase <X>
       - Verify `final`: verifier tidak dijalankan di sini, TC `unit` / `integration` tetap `⏳ pending` sampai step 5.
    e. Update status phase ke `✔ done` + SHA + tanggal di tabel `Phase status`, header `**Status:**` / `**Commit SHA:**` phase, dan tabel `Detail Plans` (jika ada). `✅ merged` hanya jika sudah benar-benar merge.
    f. Jangan commit dokumen plan maupun test plan. Lihat [State Plan](#state-plan).
-4. Berhenti (lihat [Kondisi Berhenti](#kondisi-berhenti)) atau lanjut ke phase berikutnya.
+4. Ada [temuan di luar TC](#temuan-di-luar-tc): selesaikan dulu. Lalu berhenti (lihat [Kondisi Berhenti](#kondisi-berhenti)) atau lanjut ke phase berikutnya.
 5. Kalau semua phase plan sudah `✔ done` / `✅ merged`:
    - Verify `final`: jalankan [Verifier Final](#verifier-final).
    - Sapu test plan — awk "seluruh TC yang belum PASS / WAIVED" harus kosong. Kosong: `**Execution status:** ✔ pass`. Tidak kosong: `❌ fail`, laporkan TC-nya. Jangan ubah status TC sendiri.
@@ -143,10 +144,14 @@ Aturan:
   hapus test. Pengecualian hanya yang tertulis eksplisit di task. Koordinator memeriksa diff.
 - Command gate tidak boleh meninggalkan file di working tree (profile coverage, report).
 - Integration test (hanya kalau gates on): pakai command `up` / `down` dari `quality-gates.yaml`
-  apa adanya (compose project khusus, rebuild dari kode ini, down tanpa -v, down tetap
-  dijalankan walau test gagal). Project itu sudah punya container sebelum up, container tidak
-  sehat, bentrok port, atau endpoint bukan lokal: BLOCKED. Dilarang mengganti dengan mock.
-  0 test jalan atau ada test ter-skip = gagal.
+  apa adanya (rebuild dari kode ini, down tanpa -v, down tetap dijalankan walau test gagal).
+  Aturan lengkap: <path absolut plan-gates.md> bagian Integration. Deployment sudah ada sebelum
+  up, tidak sehat, bentrok port, atau tujuan akhirnya bukan lokal (termasuk lewat proxy /
+  tunnel): BLOCKED. Dilarang mengganti dengan mock. 0 test jalan atau ada test ter-skip = gagal.
+- Batasan lingkungan (wajib dipatuhi):
+  <environment.constraints, satu baris per item, atau ->
+- Tulisan permanen di luar mesin: <external_writes yang diizinkan user untuk run ini beserta
+  batasnya, atau "tidak ada yang diizinkan">.
 - Test case phase ini adalah spesifikasi perilaku yang akan dibuktikan verifier terpisah
   setelah kamu selesai. Baca section `### TC-xx` yang disebut di atas, hanya itu. Test yang
   kamu tulis untuk task `bukti TC-xx` harus meng-assert Expected TC tersebut, termasuk kasus
@@ -173,6 +178,11 @@ Aturan:
 - Message commit: `<commit message>`. Kalau repo punya konvensi commit sendiri, ikuti itu
   dengan isi yang sama. Boleh lebih dari satu commit; laporkan SHA terakhir.
 - Kalau mentok, butuh keputusan, atau butuh aksi manusia: berhenti, tulis di Findings, laporkan.
+- Command yang lama dijalankan di foreground. Jangan melapor selagi masih ada proses atau
+  background task milikmu. Laporkan tepat sekali.
+- Status: DONE = semua task dan acceptance tercentang. PARTIAL = ada task tersisa yang bisa
+  dikerjakan context baru tanpa keputusan apa pun. BLOCKED = butuh keputusan, izin, atau
+  perubahan lingkungan, walau sebagian task sudah selesai.
 
 Jawaban akhir, maksimal 15 baris:
 status (DONE / BLOCKED / PARTIAL), commit SHA, task tersisa, gate gagal (error dikutip),
@@ -240,6 +250,11 @@ Aturan:
 - DILARANG mengubah kode, test, config, atau dokumen plan. Dilarang commit. Satu-satunya file
   yang boleh kamu ubah: test plan <path TP>, hanya bagian yang disebut di bawah.
 - Command tidak boleh meninggalkan file di working tree.
+- Batasan lingkungan (wajib dipatuhi):
+  <environment.constraints, satu baris per item, atau ->
+- Boleh mutation check: salin repo ke direktori sementara di luar working tree (cp, bukan
+  worktree), rusak kode yang diuji termasuk wiring-nya, pastikan test gagal.
+- Jangan melapor selagi masih ada proses atau background task milikmu. Laporkan tepat sekali.
 - Baca: section `### TC-xx` yang disebut, `### Executed changes` phase terkait, dan
   `git diff <PRE>..<POST>`. Kode lain boleh dibaca seperlunya untuk memahami test.
 - Untuk tiap TC:
@@ -248,9 +263,9 @@ Aturan:
      termasuk kasus negatif. Test yang hanya cek "tidak error" / "tidak nil", assertion
      yang selalu benar, atau Expected yang diganti diam-diam = FAIL.
   3. Jalankan test tersebut sendiri. Jangan percaya Results builder.
-     Tipe integration: ikuti "Integration oleh Verifier" di commands/exec.md untuk profil
-     <Px>. Kalau menjalankan: aturan Integration di commands/plan-gates.md (compose project
-     khusus, up --build, down tanpa -v, down tetap jalan walau gagal, dilarang mock).
+     Tipe integration: ikuti "Integration oleh Verifier" di <path absolut exec.md> untuk profil
+     <Px>. Kalau menjalankan: aturan Integration di <path absolut plan-gates.md> (deployment
+     khusus, rebuild, down tanpa -v, down tetap jalan walau gagal, dilarang mock).
      0 test jalan atau ter-skip = FAIL.
   4. Isi test plan: centang Pass criteria yang terpenuhi; di `## Status TC` isi Bukti
      (nama aktual), Status (PASS / FAIL / BLOCKED), SHA = <POST>.
@@ -261,8 +276,20 @@ Aturan:
 - TC yang menurutmu salah spesifikasi: BLOCKED, jelaskan di Deviation Log.
 
 Jawaban akhir, maksimal 12 baris: satu baris per TC (ID, status, alasan singkat),
-lalu keputusan yang dibutuhkan (atau -).
+lalu `Di luar TC:` cacat atau celah yang kamu temukan tetapi tidak dicakup Expected mana pun
+(file / route, bukti, sudah diuji atau hanya terbaca; atau -). Temuan di luar TC tidak
+mengubah status TC.
 ```
+
+## Temuan di Luar TC
+
+TC `PASS` tidak berarti phase tanpa celah. Temuan `Di luar TC` dari verifier, atau temuan builder tentang cacat nyata, tidak boleh berhenti di laporan akhir. Setelah phase ditandai, dan sebelum phase berikutnya, tanya user per temuan:
+
+1. perbaiki sekarang — tambah TC baru di test plan (`Sumber: verifier <phase>`), phase kembali `🚧 in progress`, satu builder perbaikan, lalu TC cek dan verifier;
+2. jadikan issue — tulis di `Di luar cakupan` test plan dengan alasan dan tujuan tindak lanjut;
+3. abaikan — catat di Deviation Log dengan alasan.
+
+Koordinator tidak memilih sendiri.
 
 ## Petunjuk Antar Phase
 
@@ -283,7 +310,7 @@ Phase penerus tidak membaca ulang Findings / Notes secara penuh. Penulis temuan 
 
 Berhenti dan lapor ke user jika:
 
-- subagent melapor `BLOCKED`, atau gate / acceptance gagal;
+- subagent melapor `BLOCKED` (atau `PARTIAL` yang ternyata menunggu keputusan: perlakukan sebagai `BLOCKED`, tanpa resume), atau gate / acceptance gagal;
 - subagent masih `PARTIAL` setelah satu kali resume;
 - verifikasi step 3c tidak cocok dengan laporan;
 - verifier mengubah kode / commit, ada TC `BLOCKED`, atau TC masih `FAIL` setelah satu putaran perbaikan (lihat [Verifier](#verifier));

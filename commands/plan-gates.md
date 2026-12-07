@@ -8,7 +8,7 @@ Companion ke [`commands/plan.md`](./plan.md). Berlaku untuk **setiap** plan (mod
 |---|---|
 | Lint | 0 temuan di seluruh repo, warning ikut dihitung |
 | Coverage | package yang disentuh phase kerja **> 90%** (`min_percent`); package lain tidak turun dari baseline; total repo tidak turun dari baseline |
-| Integration | test jalan terhadap deployment container nyata, 0 gagal, 0 skip |
+| Integration | test jalan terhadap deployment test nyata (compose atau runner script), 0 gagal, 0 skip |
 
 **Package yang disentuh** = package (atau direktori modul) berisi file kode non-test yang diubah / ditambah oleh **phase kerja**, dikurangi `coverage.exclude`. Tidak termasuk:
 
@@ -42,7 +42,20 @@ Plan gates off: tanpa section `## Quality gates`, tanpa tiga lapis di bawah, tan
 - `coverage.per_package` harus menghasilkan satu angka per package; `coverage.total` satu angka total. Satu command yang hanya memberi angka per fungsi tidak cukup.
 - Command tidak boleh menulis file ke working tree (coverage profile, report). Arahkan ke `${TMPDIR:-/tmp}` atau path yang sudah di-`.gitignore`. Kalau tidak, `git status` exec tidak bersih.
 - `protected` = config linter, config coverage (`.coveragerc`, `.nycrc*`, `vitest.config.*` / `jest.config.*`, `codecov.yml`, dst.), dan compose file test yang **benar-benar ada** di repo.
-- `integration.project` wajib diisi dan semua command `up` / `down` memakai `-p <project>`, supaya tidak menyentuh container lain.
+- `integration.runner`: `compose` (default) atau `script`. `compose`: `project` wajib diisi dan semua command `up` / `down` memakai `-p <project>`. `script`: runner milik repo (proses lokal); `down` hanya mematikan yang dinyalakan `up`. Pakai `script` hanya kalau repo sudah punya runner itu dan user setuju.
+- Lebih dari satu stack (mis. Go + web): satu command boleh menggabungkan stack, asal tiap package dan tiap total tetap tercetak. Tulis satu baris total per stack di tabel `## Quality gates`; toleransi berlaku per stack.
+
+### Lingkungan
+
+Section `environment` memuat hal yang tidak bisa ditebak subagent dari kode. Diisi saat config dibuat; kosong ditulis `[]`, jangan dihapus.
+
+| Field | Isi | Dipakai |
+|---|---|---|
+| `requires` | cek read-only per prasyarat (port kosong, service hidup, container / role DB ada), masing-masing dengan `for: test` atau `for: integration` | baseline `plan`, pre-flight `exec` |
+| `constraints` | aturan teks, mis. cara mengambil env test, target yang dilarang disentuh | disalin apa adanya ke setiap prompt subagent |
+| `external_writes` | tulisan di luar working tree dan deployment test sekali pakai (ledger, tenant, antrean, layanan bersama): apa, ke mana, bisa dihapus atau tidak | smoke-run, izin `exec` |
+
+Periksa **tujuan** tiap endpoint yang dipakai `up` / `test` (baca script, env, proxy, tunnel, port-forward). Alamat `127.0.0.1` yang diteruskan ke staging adalah staging.
 
 ### Repo tanpa config linter
 
@@ -57,7 +70,7 @@ Config linter yang sudah ada di repo tidak pernah ditimpa.
 
 ## Baseline
 
-Saat membuat plan, jalankan `lint.command`, `coverage.per_package`, dan `coverage.total` (tidak mengubah kode, tidak menyalakan container). Catat di plan, setelah `## Goal`:
+Saat membuat plan, jalankan `environment.requires`, `lint.command`, `coverage.per_package`, dan `coverage.total` (tidak mengubah kode). Lalu [Smoke-run](#smoke-run). Catat di plan, setelah `## Goal`:
 
 ```markdown
 ## Quality gates
@@ -71,12 +84,21 @@ Saat membuat plan, jalankan `lint.command`, `coverage.per_package`, dan `coverag
 | Coverage `<package disentuh>` | `<coverage.per_package>` | 62.4% | > 90% |
 | Coverage `<package baru>` | `<coverage.per_package>` | baru | > 90% |
 | Coverage total repo | `<coverage.total>` | 71.0% | >= 71.0% |
-| Integration | `<up>` + `<test>` | belum dijalankan | 0 gagal, 0 skip |
+| Integration | `<up>` + `<test>` | `up` terbukti jalan @<sha> / belum terbukti — <sebab> | 0 gagal, 0 skip |
 ```
 
 Baris package diambil dari `Planned changes` phase kerja. Angka per package lainnya cukup disimpan di `### Results` Phase A (dipakai untuk cek "tidak turun").
 
 Command gagal jalan → tulis `tidak terukur — <error>` dan jadikan perbaikannya task Phase A.
+
+Test gagal karena service tidak tersedia: jangan diam-diam di-skip atau dikeluarkan. Tanya user; kalau dikeluarkan dari ukuran, tulis pola dan alasannya di bawah tabel.
+
+### Smoke-run
+
+Command integration yang belum pernah dijalankan belum bisa dipercaya. Saat `plan`, jalankan sekali `up` → health check → `down` (tanpa `test`).
+
+- `external_writes` tidak kosong, atau `up` menyentuh layanan di luar mesin ini: tanya user dulu. Ditolak → `belum terbukti`.
+- Gagal → catat sebab di tabel dan jadikan perbaikannya task phase `Gate: integration`, bukan Phase A. Beri tahu user di laporan plan.
 
 ### Baseline lint besar
 
@@ -93,8 +115,9 @@ Pilihan 2 dicatat di header: `**Quality gates:** on — lint scope: package dise
 
 Tambahan task Phase A, tanpa perbaikan kode:
 
-- jalankan lint dan coverage — gate: angka == tabel `## Quality gates`. Beda → base sudah bergeser sejak plan dibuat: catat angka baru di Findings, update tabel, lanjut;
-- nyalakan deployment, tunggu health check, matikan — gate: health check lulus.
+- jalankan lint dan coverage — gate: angka == tabel `## Quality gates`. Beda → base sudah bergeser sejak plan dibuat: catat angka baru di Findings, update tabel, lanjut.
+
+Phase A tidak menyalakan deployment: gate integration tidak boleh menyandera phase kerja. Itu urusan [Smoke-run](#smoke-run) dan phase `Gate: integration`.
 
 ### 2. Tiap phase kerja
 
@@ -126,11 +149,11 @@ Setelah semua phase kerja, urut. Judul wajib diawali `Gate:`.
 
 ## Integration
 
-- Semua `up` / `down` memakai compose project khusus (`integration.project`). Container di luar project itu tidak disentuh.
-- Sebelum `up`: `docker compose -p <project> ps -q` tidak kosong → container itu bukan milik run ini: `BLOCKED`, tanya user. Jangan dimatikan.
-- Image / service di-build ulang dari kode branch aktif sebelum test (`up --build`). Container lama = menguji kode lama.
+- Runner `compose`: semua `up` / `down` memakai compose project khusus (`integration.project`). Container di luar project itu tidak disentuh. Sebelum `up`: `docker compose -p <project> ps -q` tidak kosong → container itu bukan milik run ini: `BLOCKED`, tanya user. Jangan dimatikan.
+- Runner `script`: proses, port, atau database yang dipakai sudah ada dan bukan milik run ini → `BLOCKED`, tanya user.
+- Service di-build ulang dari kode branch aktif sebelum test (compose: `up --build`). Proses atau container lama = menguji kode lama.
 - Urutan: up → health check (dengan `health_timeout_seconds`) → test → down. `down` tetap dijalankan walau test gagal.
-- Hanya deployment test lokal yang ditunjuk config. Endpoint mengarah ke staging / produksi → `BLOCKED`.
+- Hanya deployment test lokal yang ditunjuk config. Tujuan akhir staging / produksi → `BLOCKED`, termasuk lewat proxy / tunnel di `127.0.0.1`. Satu-satunya pengecualian: user mengizinkan eksplisit untuk run ini, setelah diberi tahu apa yang ditulis dan apakah bisa dihapus; batasi jumlah `up`.
 - Jangan hapus volume (`down` tanpa `-v`).
 - Container tidak bisa up (termasuk bentrok port) atau health check gagal → `BLOCKED`. Dilarang fallback ke mock, fake, atau in-memory.
 - 0 test dijalankan atau ada test ter-skip → gate gagal.
@@ -142,7 +165,7 @@ Dilarang demi meloloskan gate:
 
 - menambah suppression lint / type / coverage (`//nolint`, `eslint-disable`, `# noqa`, `#[allow]`, `@ts-ignore`, `@ts-expect-error`, `# type: ignore`, `pragma: no cover`, `istanbul ignore`, `c8 ignore`, `v8 ignore`, dst.);
 - mengubah file `protected`: rule, severity, path ignore / exclude, threshold;
-- mengubah `quality-gates.yaml`;
+- mengubah `quality-gates.yaml` (builder / verifier tidak pernah; koordinator hanya atas keputusan user, dicatat di Findings phase);
 - menulis test tanpa assertion yang berarti, hanya untuk menaikkan angka;
 - skip, hapus, `.only`, atau melonggarkan test (`t.Skip`, `it.skip`, `xit`, `pytest.mark.skip`, `@Disabled`, dst.).
 

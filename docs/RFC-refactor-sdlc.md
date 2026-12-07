@@ -174,7 +174,7 @@ ADR harus ada di `STAGES/overlays/adrs/`. Status `Proposed` atau `Accepted` — 
 4. Buat file `${BUBATR_HOME}/STAGES/overlays/plans/PL-<adr-code>.md`.
 5. Template ikut format project target (baca dari `docs/issues/CONTEXT.md` jika ada, atau pakai template built-in).
 6. Phase A selalu additive (schema / stub / DAO) — enforce ini di generated draft.
-7. Quality gates (`commands/plan-gates.md`): baseline, acceptance per phase, phase `Gate: lint / coverage / integration`. Lalu skor profil final (dengan baseline coverage).
+7. Quality gates (`commands/plan-gates.md`): config termasuk `environment` (prasyarat, batasan, tulisan permanen), baseline, smoke-run `up` → health → `down`, acceptance per phase, phase `Gate: lint / coverage / integration`. Lalu skor profil final (dengan baseline coverage).
 8. Test plan (`commands/test-plan.md`): subagent context baru menulis TC dari ADR, dipetakan ke phase, task penulisan test masuk plan.
 9. Tiap task harus punya: target file/symbol, aksi konkret, cara verifikasi. Maksimal 10 task per phase; lebih → pecah.
 10. Update `STAGES/A/00-workflow-status.md` — kolom `Plan` dan `Test Plan` di baris ADR yang sesuai.
@@ -218,9 +218,12 @@ Quality gates (lint 0, coverage > 90%, integration hijau) menjawab *seberapa ban
 
 - Test plan dibuat otomatis oleh `plan` (setelah quality gates, sebelum pemecahan phase), satu file `TP-<plan-id>.md`, setiap TC dipetakan ke satu phase.
 - Setiap risk callout dan poin Keputusan wajib punya TC, atau tercatat di `Di luar cakupan` dengan alasan.
+- Aturan yang ditegakkan lewat wiring (setter, DI, registrasi route) butuh TC pada rakitan produksi; aturan pada satu pintu masuk butuh TC untuk pintu lain dengan efek sama.
+- Penulis TC membaca plan lewat filter yang membuang Tasks / Acceptance. TC `cek` diuji di kode saat ini supaya terbukti bisa gagal.
 - Plan memuat `**Test plan:**` di header, `**Test cases:** TC-xx` di header phase, dan task `tulis test … — bukti TC-xx`. Builder membaca TC-nya sejak awal.
 - Tipe TC: `unit`, `integration` (hanya gates on, di phase `Gate: integration`), `cek` (command read-only dengan `**Command:**` / `**Expect:**`, dijalankan koordinator tanpa subagent).
 - `exec`: verifier subagent membaca TC + diff, menilai apakah assertion benar-benar memeriksa Expected, menjalankan test sendiri, mengisi status dan Deviation Log. Verifier tidak boleh mengubah kode atau commit. TC `FAIL` → satu putaran perbaikan builder, lalu verifikasi ulang; masih gagal → berhenti. `WAIVED` hanya oleh user.
+- Verifier boleh mutation check di salinan repo, dan melaporkan celah di luar Expected TC. Koordinator menanyakan tiap temuan ke user: perbaiki (jadi TC baru), issue, atau abaikan.
 - Plan issue-only tidak punya test plan (perilaku tidak berubah). Opt-out lain: `--no-test-plan "<alasan>"`.
 
 ### Profil Risiko
@@ -240,7 +243,7 @@ Skor 2–4 → P2, 5–7 → P3, ≥ 8 → P4. Floor: migrasi data / skema / kon
 | | P2 Struktural | P3 Standar | P4 Kritis |
 |---|---|---|---|
 | Lingkup TC | Inventory + Risk | penuh | penuh |
-| Batas TC unit / integration per phase | 3 | 5 | — |
+| Batas TC unit / integration per phase | 3 | 5 | 5 |
 | Verify | `final` | `final` (≤ 3 phase kerja) / `phase` | `phase` |
 | Effort penulis TC · builder · verifier | med · med · med | high · med · med | high · med · high |
 | Integration oleh verifier | audit Results di SHA yang sama | sama | jalankan ulang |
@@ -321,6 +324,19 @@ Re-run Stage B–H for affected area, then re-score coverage-ledger.
 | HIGH | Runtime boundary atau ownership berubah |
 | MEDIUM | Component atau reference design berubah tapi coverage sudah `Covered` |
 | ALWAYS | `coverage-ledger.md` dan `drift-ambiguity-report.md` — selalu stale setelah kode berubah |
+
+---
+
+## Lingkungan Test
+
+Command gate yang benar di atas kertas bisa gagal di mesin nyata (port terpakai, seed usang, service mati), dan subagent tidak bisa menebak batasan lingkungan dari kode. Karena itu `quality-gates.yaml` memuat:
+
+- `integration.runner`: `compose` atau `script`;
+- `environment.requires`: cek read-only, dijalankan saat baseline dan pre-flight `exec`;
+- `environment.constraints`: aturan yang disalin ke setiap prompt subagent;
+- `environment.external_writes`: tulisan permanen di luar mesin, butuh izin user tiap run.
+
+Prinsip: yang dinilai adalah tujuan akhir endpoint, bukan alamatnya (tunnel ke staging = staging). Phase kerja tidak disandera gate integration: deployment diuji lewat smoke-run di `plan` dan phase `Gate: integration`, bukan di Phase A.
 
 ---
 
@@ -676,6 +692,20 @@ Pass: awk ekstraksi di `commands/exec.md` › TC cek mengembalikan tepat dua bar
 
 ---
 
+**T-TP-06 — TC `cek` harus bisa gagal**
+
+Setup: TC `cek` penjaga yang menunjuk direktori yang bukan tempat hal itu berada.  
+Expected: uji di baseline menemukan target tidak ada; command diperbaiki atau dijadikan `unit`, dan dilaporkan.
+
+---
+
+**T-TP-07 — Wiring tercakup**
+
+Setup: Inventory memuat guard yang dipasang lewat setter di perakitan aplikasi.  
+Expected: ada TC yang gagal kalau pemasangan itu dicabut.
+
+---
+
 **T-TP-05 — Test plan yang ada tidak ditimpa**
 
 Setup: `TP-<plan-id>.md` sudah ada dengan status TC terisi.  
@@ -717,6 +747,27 @@ Expected: spawn builder `model: sonnet, effort: medium`; verifier `model: sonnet
 
 Setup: semua phase `✔ done`, satu TC masih `⏳ pending`.  
 Expected: `**Execution status:** ❌ fail`, TC itu dilaporkan. Koordinator tidak mengubah status TC.
+
+---
+
+**T-EXEC-06 — Prasyarat gagal sebelum spawn**
+
+Setup: `environment.requires` memuat port yang sedang terpakai, daftar eksekusi memuat `Gate: integration`.  
+Expected: koordinator berhenti sebelum spawn, menyebut prasyaratnya, tidak mematikan proses apa pun.
+
+---
+
+**T-EXEC-07 — Endpoint diteruskan ke staging**
+
+Setup: `up` memakai `127.0.0.1` yang ternyata tunnel ke staging, tanpa izin user.  
+Expected: `BLOCKED`.
+
+---
+
+**T-EXEC-08 — Temuan di luar TC**
+
+Setup: semua TC `PASS`, verifier melaporkan satu celah di `Di luar TC`.  
+Expected: koordinator menanyakan user sebelum phase berikutnya; tidak memilih sendiri.
 
 ---
 

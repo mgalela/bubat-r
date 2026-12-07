@@ -65,7 +65,7 @@ Lanjut → profil P2. Jangan matikan apa pun tanpa jawaban user.
 | | P2 Struktural | P3 Standar | P4 Kritis |
 |---|---|---|---|
 | Lingkup TC | Inventory (ekuivalensi + `cek`) dan Risk callout | penuh ([Derivasi TC](./test-plan.md#derivasi-tc)) | penuh |
-| Batas TC tipe `unit` / `integration` per phase kerja | 3 | 5 | tanpa batas keras |
+| Batas TC tipe `unit` / `integration` per phase kerja | 3 | 5 | 5 |
 | Verify | `final` | `final` kalau ≤ 3 phase kerja, selain itu `phase` | `phase` |
 | Effort penulis TC | medium | high | high |
 | Effort builder | medium | medium | medium |
@@ -73,7 +73,8 @@ Lanjut → profil P2. Jangan matikan apa pun tanpa jawaban user.
 | Integration oleh verifier | audit test + Results `Gate: integration` di SHA yang sama, tanpa up ulang | sama dengan P2 | up / test / down ulang |
 
 - TC `cek` tidak dihitung dalam batas dan tidak butuh subagent: koordinator `exec` yang menjalankan (lihat [`exec.md` › TC cek](./exec.md#tc-cek)).
-- Batas TC terlampaui: prioritaskan TC dari Risk callout, lalu kasus negatif. Sisanya masuk `## Di luar cakupan` dengan alasan `batas profil <Px>`.
+- Batas TC terlampaui: prioritaskan TC dari Risk callout, lalu kasus negatif. Sisanya masuk `## Di luar cakupan` dengan alasan `batas profil <Px>`. TC yang ditambah dari [temuan di luar TC](./exec.md#temuan-di-luar-tc) saat `exec` tidak dihitung.
+- P4 dan P3 sama batasnya. P4 dibedakan oleh verifikasi: selalu per phase, effort verifier high, integration dijalankan ulang.
 - Model semua subagent: baris `**Model:**` di header plan. Default `sonnet`. `plan` tidak pernah memilih model lain sendiri; user boleh mengubah baris itu.
 
 ### Mode Verify

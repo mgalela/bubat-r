@@ -52,6 +52,8 @@ Saat dipanggil dari `bubat-r plan`, derivasi dijalankan oleh **subagent dengan c
 | Tiap `Risk callout` | minimal satu TC negatif / regresi yang membuktikan mitigasinya bekerja |
 | Tiap `Konsekuensi (Negatif)` | TC batas: apa yang boleh berubah, apa yang tidak |
 | Contract di kode (error yang di-return, invariant, idempotency, urutan) | TC kasus tepi: nil / kosong / duplikat / konkuren / gagal sebagian |
+| Guard / dependency yang dipasang lewat wiring (setter, DI, registrasi route / middleware) | TC yang membuktikannya lewat rakitan produksi: mencabut pemasangannya harus menggagalkan test |
+| Aturan yang ditegakkan pada satu route / pintu masuk | TC untuk pintu masuk lain yang mencapai efek yang sama (cari pemanggil lain dari operasi yang dijaga) |
 | `Explicit non-goals` | TC "tidak berubah" bila non-goal itu bisa diamati (mis. format output API lama tetap) |
 
 Tiap risk callout dan tiap poin Keputusan **wajib** punya TC, atau masuk `## Di luar cakupan` dengan alasan konkret (mis. "butuh data produksi", "hanya terbukti lewat load test"). Diam-diam terlewat tidak diterima.
@@ -64,7 +66,7 @@ Profil dari header plan `**Profil:**` (aturan: [`plan-profile.md`](./plan-profil
 
 - **P2:** hanya sumber Inventory (ekuivalensi + `cek`) dan Risk callout. Keputusan, Konsekuensi, contract tepi, dan non-goals tidak wajib.
 - **P3 / P4:** semua sumber di tabel di atas.
-- Batas TC `unit` / `integration` per phase kerja: P2 = 3, P3 = 5, P4 tanpa batas keras. TC `cek` tidak dihitung. Terlampaui → prioritas Risk callout, lalu kasus negatif; sisanya ke `## Di luar cakupan` dengan alasan `batas profil <Px>`.
+- Batas TC `unit` / `integration` per phase kerja: P2 = 3, P3 = 5, P4 = 5. TC `cek` tidak dihitung. Terlampaui → prioritas Risk callout, lalu kasus negatif; sisanya ke `## Di luar cakupan` dengan alasan `batas profil <Px>`.
 - Plan lama tanpa baris `**Profil:**`: perlakukan sebagai P3.
 
 ### Tipe TC
@@ -81,6 +83,8 @@ TC `cek` dijalankan koordinator `exec` secara mekanis, tanpa subagent. Karena it
 **Command:** `grep -rn 'legacyPost' --include=*.go .`
 **Expect:** empty
 ```
+
+Command `cek` harus bisa gagal. Path yang disebut harus memang tempat hal itu berada (periksa dulu, jangan menebak dari nama). Lihat [Protocol](#protocol) step 4.
 
 `**Expect:**` hanya salah satu dari: `empty` (stdout kosong), `exit 0`, `exit <n>`, `contains \`<teks>\``. Command harus read-only, tidak menulis file, dan tidak menyalakan container. Yang tidak bisa memenuhi ini bukan `cek`; jadikan `unit`.
 
@@ -101,11 +105,14 @@ Gates off: tanpa tipe `integration`. Skenario yang butuh deployment masuk `## Di
 3. Turunkan TC sesuai [Batas Baca](#batas-baca-independensi) dan [Derivasi TC](#derivasi-tc).
    - Dipanggil dari `bubat-r plan`: spawn **satu** subagent (tanpa worktree) dengan [Prompt Penulis TC](#prompt-penulis-tc), `model` dari header `**Model:**` dan `effort` = effort penulis TC di header `**Effort:**` (P2 medium, P3 / P4 high). Sesi `plan` tidak menulis TC sendiri.
    - Dipanggil manual (`bubat-r test-plan`): kerjakan langsung, patuhi Batas Baca.
-4. Tulis `TP-<plan-id>.md` dengan [format](#format-output). Buat direktori `test-plans/` jika belum ada.
+4. Tulis `TP-<plan-id>.md` dengan [format](#format-output). Buat direktori `test-plans/` jika belum ada. Lalu uji setiap TC `cek` di kode saat ini (read-only):
+   - TC yang mendeteksi perubahan: harus **gagal** sekarang. Lulus sebelum ada perubahan → command salah.
+   - TC penjaga "tidak berubah": lulus sekarang. Buktikan command bisa gagal: tiap path ada (`git ls-files <path>` tidak kosong) dan pola dengan target yang diperiksa memang cocok dengan isi saat ini.
+   - Command yang tidak memenuhi: perbaiki, atau jadikan `unit`. Laporkan yang diubah.
 5. Sambungkan ke plan (ini yang membuat test plan dipakai):
    - Header plan: `**Test plan:** \`STAGES/overlays/test-plans/TP-<plan-id>.md\``.
    - Header tiap phase yang punya TC, setelah `**Depends on:**`: `**Test cases:** TC-03, TC-07`. Bentuk detail: tulis di `phase-<X>.md`.
-   - Tiap phase **kerja** yang punya TC `unit`: tambah task penulisan test, satu task per file test (boleh mencakup beberapa TC): `- [ ] tulis test \`<TestName>\` di \`<path_test>\` — bukti TC-03, TC-04 — gate: \`<test cmd> -run <TestName>\` pass`. Builder boleh memakai nama lain asal disebut di Executed changes.
+   - Tiap phase **kerja** yang punya TC `unit`: tambah task penulisan test, satu task per file test (boleh mencakup beberapa TC): `- [ ] tulis test \`<TestName>\` di \`<path_test>\` — bukti TC-03, TC-04 — gate: \`<test cmd> -run <TestName>\` pass`. `<test cmd>` harus lengkap bisa dijalankan, termasuk env sesuai `environment.constraints`. Builder boleh memakai nama lain asal disebut di Executed changes.
    - Phase `Gate: integration`: tambah task skenario untuk tiap TC `integration`.
    - TC `cek`: tidak perlu task; koordinator `exec` menjalankan command-nya.
 6. Task tambahan tunduk pada [Phase Size Limit](./plan.md#phase-size-limit).
@@ -118,8 +125,9 @@ Gates off: tanpa tipe `integration`. Skenario yang butuh deployment masuk `## Di
 
 ```text
 Tulis test case untuk plan <path plan>, ADR <path ADR>. Output: kembalikan isi
-section `## Test Cases` dan `## Di luar cakupan` sesuai commands/test-plan.md
-(format TC dan aturan Derivasi TC). Jangan tulis file.
+section `## Test Cases` dan `## Di luar cakupan` sesuai <path absolut test-plan.md>
+(format TC dan aturan Derivasi TC). Jangan tulis file. Baca hanya file command itu,
+jangan versi lain yang terpasang di project.
 
 Aturan:
 - DILARANG memakai git worktree. Jangan spawn subagent lain. Jangan ubah file apa pun.
@@ -127,14 +135,17 @@ Aturan:
   Migration Plan); plan (header, Goal, Inventory, non-goals, Risk callouts, Quality gates,
   tabel Phase status, dan per phase hanya judul, Depends on, Summary, Planned changes);
   kode pada symbol di Inventory / Planned changes.
-- DILARANG membaca `### Tasks` dan `### Acceptance` plan.
+- DILARANG membaca `### Tasks` dan `### Acceptance` plan. Jangan buka file plan / phase
+  langsung (Read, cat); baca hanya lewat filter ini:
+  `awk '/^### (Tasks|Acceptance)/{s=1;next} /^##/{s=0} !s' <file>`
 - Tujuanmu menemukan perilaku yang bisa salah, bukan meringkas plan. Utamakan kasus negatif,
   kasus tepi, dan ekuivalensi perilaku lama vs baru.
 - Tiap risk callout dan tiap poin Keputusan: minimal satu TC, atau masuk Di luar cakupan
   dengan alasan konkret.
 - Gates <on|off>. Off: tanpa tipe integration.
 - Profil <P2|P3|P4>: lingkup dan batas TC per phase sesuai "Lingkup per Profil".
-- TC tipe cek wajib punya baris **Command:** dan **Expect:** sesuai format di commands/test-plan.md.
+- TC tipe cek wajib punya baris **Command:** dan **Expect:** sesuai format di file command itu,
+  dan path di Command sudah kamu periksa keberadaannya.
 - Petakan tiap TC ke satu phase sesuai aturan Pemetaan ke Phase.
 
 Jawaban akhir: isi dua section itu saja, lalu satu baris ringkasan jumlah TC per phase.
