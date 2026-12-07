@@ -3,6 +3,7 @@
 Status: draft  
 Scope: integrated refactoring lifecycle — dari gap discovery sampai artifact refresh  
 Companion docs: `docs/workflow.md`, `commands/gap.md`, `commands/research.md`
+Spec kanonik: `commands/adr.md`, `commands/plan*.md`, `commands/test-plan.md`, `commands/exec.md`, `commands/impact.md`. RFC ini menjelaskan desain dan alasannya; kalau berbeda, `commands/` yang berlaku.
 
 ---
 
@@ -23,12 +24,14 @@ Akibatnya: BUBAT-R adalah tool rekonstruksi yang baik, tapi berhenti sebelum SDL
 
 ## Solution
 
-Tiga command baru yang menutup loop:
+Command yang menutup loop:
 
 ```
-bubat-r adr <title>        — buat ADR tersumber dari artifacts
-bubat-r plan <adr-id>      — generate refactor plan dari ADR
-bubat-r impact <adr-id>    — identifikasi stale artifacts setelah refactor done
+bubat-r adr <title>          — buat ADR tersumber dari artifacts
+bubat-r plan <adr-id>        — generate refactor plan + profil risiko + test plan dari ADR
+bubat-r test-plan <plan-id>  — test plan independen (otomatis dari plan; manual untuk plan lama)
+bubat-r exec <plan-id>       — eksekusi per phase: builder subagent, dibuktikan verifier subagent
+bubat-r impact <adr-id>      — identifikasi stale artifacts setelah refactor done
 ```
 
 Lifecycle lengkap:
@@ -43,10 +46,16 @@ Lifecycle lengkap:
         ▼
   bubat-r plan <adr-id>
         │  pre-fills: Goal, Inventory, Risk dari ADR Migration Plan
-        │  output: refactor-tasklist (phased, granular, junior-friendly)
+        │  quality gates: baseline lint / coverage / integration + phase `Gate:`
+        │  profil: skor risiko → P2 / P3 / P4 → lingkup TC, mode verify, effort
+        │  test plan: TC dari ADR (bukan dari task plan), ditulis subagent context baru
+        │  output: PL-<adr-code>.md (phased, granular) + TP-<plan-id>.md
         ▼
-  [developer execute phases — update plan per phase: Executed / Results / Findings]
-        │
+  bubat-r exec <plan-id>
+        │  per phase: builder subagent → commit → cek mekanis koordinator
+        │  TC `cek`: dijalankan koordinator
+        │  TC unit / integration: verifier subagent (per phase atau sekali di akhir)
+        │  output: plan + test plan terisi (Executed / Results / Findings, status TC)
         ▼
   [ADR status update: IMPLEMENTED]
         │
@@ -153,7 +162,7 @@ bubat-r plan ADR-2026-07-16-duckdb-primary-dwh
 
 ADR harus ada di `STAGES/overlays/adrs/`. Status `Proposed` atau `Accepted` — keduanya valid.
 
-### Protocol
+### Protocol (ringkas — detail di `commands/plan.md`)
 
 1. Baca ADR file target.
 2. Extract:
@@ -161,11 +170,15 @@ ADR harus ada di `STAGES/overlays/adrs/`. Status `Proposed` atau `Accepted` — 
    - `Migration Plan` → jadi draft phases
    - `Konsekuensi (Negatif)` + coverage-ledger risks → jadi `Risk callouts`
    - `Shape Implementasi` → jadi `Inventory being replaced / added` table
-3. Buat file `${BUBATR_HOME}/STAGES/overlays/plans/refactor-tasklist-<slug>.md`.
-4. Template ikut format project target (baca dari `docs/issues/CONTEXT.md` jika ada, atau pakai template built-in).
-5. Phase A selalu additive (schema / stub / DAO) — enforce ini di generated draft.
-6. Tiap task harus punya: target file/symbol, aksi konkret, cara verifikasi.
-7. Update `STAGES/A/00-workflow-status.md` — tambah kolom `Plan` di baris ADR yang sesuai.
+3. Hitung skor profil awal dari ADR (lihat [Verification Model](#verification-model-plan--test-plan--exec)). Skor ≤ 1 tanpa floor → tanya user soal P0.
+4. Buat file `${BUBATR_HOME}/STAGES/overlays/plans/PL-<adr-code>.md`.
+5. Template ikut format project target (baca dari `docs/issues/CONTEXT.md` jika ada, atau pakai template built-in).
+6. Phase A selalu additive (schema / stub / DAO) — enforce ini di generated draft.
+7. Quality gates (`commands/plan-gates.md`): baseline, acceptance per phase, phase `Gate: lint / coverage / integration`. Lalu skor profil final (dengan baseline coverage).
+8. Test plan (`commands/test-plan.md`): subagent context baru menulis TC dari ADR, dipetakan ke phase, task penulisan test masuk plan.
+9. Tiap task harus punya: target file/symbol, aksi konkret, cara verifikasi. Maksimal 10 task per phase; lebih → pecah.
+10. Update `STAGES/A/00-workflow-status.md` — kolom `Plan` dan `Test Plan` di baris ADR yang sesuai.
+11. ≥ 5 phase kerja → otomatis `plan-detail` (satu file per phase).
 
 ### Task Granularity Rule
 
@@ -178,6 +191,67 @@ Task yang terlalu abstrak tidak diterima di generated plan:
 | "cleanup old code" | "hapus `legacy/auth_v1.go` setelah gate: `grep -r 'auth_v1'` returns empty" |
 
 Junior developer harus bisa kerjakan satu task tanpa membaca seluruh ADR.
+
+---
+
+## Verification Model: plan / test plan / exec
+
+### Masalah
+
+Versi awal punya `test-plan` yang menurunkan TC dari gate, acceptance, dan risk di plan. Akibatnya:
+
+- **Duplikat.** Semua informasinya sudah ada di plan; test plan hanya format ulang.
+- **Mewarisi titik buta plan.** Kasus yang tidak terpikir saat menulis task juga tidak muncul sebagai TC.
+- **Tidak ada konsumen.** `exec` tidak memakai test plan full; per-phase hanya "dibaca kalau ada"; tidak ada yang memeriksa status TC. Dokumen yang tidak pernah jadi gate akan diabaikan.
+- **Builder membuktikan pekerjaannya sendiri.** Subagent yang menulis kode juga yang mencentang acceptance.
+
+Quality gates (lint 0, coverage > 90%, integration hijau) menjawab *seberapa banyak* yang dites, bukan *perilaku apa* yang harus terbukti. Gate coverage bisa hijau dengan test yang tidak meng-assert apa pun.
+
+### Desain
+
+| | Plan | Test plan |
+|---|---|---|
+| Menjawab | bagaimana mengubah kode | bagaimana tahu hasilnya benar |
+| Sumber | ADR › Migration Plan, Shape Implementasi | ADR › Keputusan, Konsekuensi, Risk, Inventory, contract kode |
+| Ditulis oleh | sesi `plan` | subagent context baru, **dilarang** membaca Tasks / Acceptance plan |
+| Dipakai oleh | builder subagent `exec` | verifier subagent `exec` |
+
+- Test plan dibuat otomatis oleh `plan` (setelah quality gates, sebelum pemecahan phase), satu file `TP-<plan-id>.md`, setiap TC dipetakan ke satu phase.
+- Setiap risk callout dan poin Keputusan wajib punya TC, atau tercatat di `Di luar cakupan` dengan alasan.
+- Plan memuat `**Test plan:**` di header, `**Test cases:** TC-xx` di header phase, dan task `tulis test … — bukti TC-xx`. Builder membaca TC-nya sejak awal.
+- Tipe TC: `unit`, `integration` (hanya gates on, di phase `Gate: integration`), `cek` (command read-only dengan `**Command:**` / `**Expect:**`, dijalankan koordinator tanpa subagent).
+- `exec`: verifier subagent membaca TC + diff, menilai apakah assertion benar-benar memeriksa Expected, menjalankan test sendiri, mengisi status dan Deviation Log. Verifier tidak boleh mengubah kode atau commit. TC `FAIL` → satu putaran perbaikan builder, lalu verifikasi ulang; masih gagal → berhenti. `WAIVED` hanya oleh user.
+- Plan issue-only tidak punya test plan (perilaku tidak berubah). Opt-out lain: `--no-test-plan "<alasan>"`.
+
+### Profil Risiko
+
+Verifier menambah biaya (perkiraan, belum diukur): ~+60% token kalau verifier per phase dengan 20% fail rate, ~+20% kalau verifier sekali di akhir. Biaya itu hanya sepadan kalau harga cacat yang lolos tinggi. `plan` karena itu menilai profil (`commands/plan-profile.md`):
+
+| Faktor (0–2) | Sumber bukti |
+|---|---|
+| Perubahan perilaku | ADR Keputusan, Inventory |
+| Reversibilitas | Planned changes (migrasi, skema, kontrak eksternal), Konsekuensi |
+| Domain | path / symbol (uang, auth, konkurensi, data ownership) |
+| Baseline coverage package disentuh | tabel Quality gates |
+| Risk ADR | jumlah risk callout, status evidence |
+
+Skor 2–4 → P2, 5–7 → P3, ≥ 8 → P4. Floor: migrasi data / skema / kontrak eksternal → min P4; evidence `Contradicted` / `Covered with Critical Risk` atau domain kritis → min P3. Skor ≤ 1 → P0 hanya disarankan ke user. Issue-only → P1.
+
+| | P2 Struktural | P3 Standar | P4 Kritis |
+|---|---|---|---|
+| Lingkup TC | Inventory + Risk | penuh | penuh |
+| Batas TC unit / integration per phase | 3 | 5 | — |
+| Verify | `final` | `final` (≤ 3 phase kerja) / `phase` | `phase` |
+| Effort penulis TC · builder · verifier | med · med · med | high · med · med | high · med · high |
+| Integration oleh verifier | audit Results di SHA yang sama | sama | jalankan ulang |
+
+Prinsip:
+
+- Otomasi boleh menaikkan pengamanan atau memilih verifikasi yang lebih murah; **tidak boleh** mematikan gates atau test plan.
+- Skor tanpa bukti = 1 (`asumsi`). Ragu dianggap berisiko.
+- Model ditulis di header (`**Model:** sonnet`); `plan` tidak memilih model lain sendiri. Effort sesi `plan` tidak diubah oleh profil — kedalaman ekstra hanya lewat effort subagent.
+- Override: `--profile <Px>`; di bawah floor wajib alasan.
+- Builder dan verifier boleh model yang sama. Independensi datang dari context baru, input berbeda (TC + diff, bukan plan), dan peran adversarial.
 
 ---
 
@@ -257,10 +331,12 @@ Tambah section `## Active Refactoring Cycles` setelah `## Active Gaps`:
 ```markdown
 ## Active Refactoring Cycles
 
-| ADR | Plan | ADR Status | Impact Analyzed |
-|---|---|---|---|
-| `STAGES/overlays/adrs/ADR-2026-07-16-duckdb-primary-dwh.md` | `STAGES/overlays/plans/refactor-tasklist-g1-g5.md` | IMPLEMENTED | Yes — `STAGES/overlays/impact/IMPACT-duckdb.md` |
+| ADR | Plan | Test Plan | ADR Status | Impact Analyzed |
+|---|---|---|---|---|
+| `STAGES/overlays/adrs/ADR-2026-07-16-duckdb-primary-dwh.md` | `STAGES/overlays/plans/PL-ADR-20260716-001.md` | `STAGES/overlays/test-plans/TP-PL-ADR-20260716-001.md` | IMPLEMENTED | Yes — `STAGES/overlays/impact/IMPACT-duckdb.md` |
 ```
+
+Field `Test Plan`: `—` sebelum `plan`, path TP, atau `off` (issue-only / `--no-test-plan`).
 
 Field `Impact Analyzed`:
 - `No` — ADR belum IMPLEMENTED atau `bubat-r impact` belum dijalankan
@@ -275,14 +351,16 @@ ${BUBATR_HOME}/STAGES/overlays/
   adrs/
     ADR-YYYY-MM-DD-<slug>.md
   plans/
-    refactor-tasklist-<slug>.md
-  plans/
-    (existing) research/
+    PL-<adr-code>.md
+    PL-<adr-code>/phase-<X>.md      (bentuk detail, ≥ 5 phase kerja)
+  test-plans/
+    TP-<plan-id>.md
+  research/                         (existing)
   impact/
     IMPACT-<adr-slug>.md
 ```
 
-`overlays/` sudah ada untuk research memos. ADR, plans, dan impact menjadi sub-folder baru di dalamnya — tidak ada direktori baru di level atas.
+`overlays/` sudah ada untuk research memos. ADR, plans, test-plans, dan impact menjadi sub-folder baru di dalamnya — tidak ada direktori baru di level atas.
 
 ---
 
@@ -292,6 +370,10 @@ ${BUBATR_HOME}/STAGES/overlays/
 |---|---|
 | `commands/adr.md` | Command spec untuk `bubat-r adr` |
 | `commands/plan.md` | Command spec untuk `bubat-r plan` |
+| `commands/plan-gates.md` | Quality gates: baseline, acceptance per phase, phase `Gate:` |
+| `commands/plan-profile.md` | Profil risiko: skor, floor, efek ke test plan / verify / effort |
+| `commands/test-plan.md` | Test plan independen: derivasi TC, pemetaan phase, format |
+| `commands/exec.md` | Koordinator eksekusi: builder, TC cek, verifier |
 | `commands/impact.md` | Command spec untuk `bubat-r impact` |
 | `templates/adr/ADR-template.md` | ADR template dengan dua BUBAT-R sections |
 | `templates/refactor-plan/PLAN-template.md` | Refactor plan template (built-in fallback) |
@@ -309,6 +391,10 @@ ${BUBATR_HOME}/STAGES/overlays/
 **`bubat-r impact` tidak otomatis re-run stage.** Hanya menghasilkan IMPACT file berisi recommended action. Re-run tetap keputusan user — bisa via `bubat-r gap`, `bubat-r run`, atau manual update.
 
 **ADR bisa dibuat tanpa artifacts.** Jika tidak ada Stage A–H yang sudah run, `bubat-r adr` tetap bisa dijalankan — hanya section `BUBAT-R Evidence Source` yang kosong. Tidak ada hard prerequisite.
+
+**Yang membangun bukan yang membuktikan.** Builder subagent tidak mengisi status TC. Verifier tidak mengubah kode. Koordinator hanya cek mekanis (grep / awk), tidak membaca isi phase atau TC.
+
+**Otomasi tidak mematikan pengamanan.** Profil hanya boleh menaikkan pengamanan atau memilih verifikasi yang lebih murah. Mematikan quality gates atau test plan selalu lewat flag user dengan alasan.
 
 **Gap → ADR bukan wajib.** `bubat-r gap` bisa tutup gap tanpa membuat ADR. ADR hanya dibuat kalau gap atau temuan butuh formal keputusan arsitektur dan rencana eksekusi.
 
@@ -512,6 +598,128 @@ Pass: grep plan file path di 00-workflow-status.md.
 
 ---
 
+**T-PLAN-10 — Profil dinilai dengan bukti**
+
+Setup: ADR dengan Inventory menyentuh `ledger/post.go`, 3 risk callout, baseline coverage `ledger` 62%.  
+Expected: section `## Profil` berisi 5 faktor, tiap baris punya Bukti; domain = 2 → floor min P3; header `**Profil:**`, `**Verify:**`, `**Model:**`, `**Effort:**` terisi.
+
+Pass: tidak ada faktor tanpa bukti kecuali bertanda `asumsi` dengan skor 1. Profil ≥ P3.
+
+---
+
+**T-PLAN-11 — Floor migrasi data → P4**
+
+Setup: Planned changes memuat file migrasi skema; skor jumlah hanya 4.  
+Expected: profil P4, `**Verify:** phase`, effort verifier high.
+
+Pass: header `**Profil:** P4`, `## Profil` menyebut floor reversibilitas.
+
+---
+
+**T-PLAN-12 — Skor rendah tidak mematikan pengamanan sendiri**
+
+Setup: ADR rename package, tanpa risk, coverage tinggi (skor awal 0).  
+Expected: plan bertanya soal P0 (`--no-gates` / `--no-test-plan`) sebelum quality gates. Tanpa jawaban user, tidak ada yang dimatikan; lanjut sebagai P2.
+
+Pass: header plan tidak memuat `Quality gates:** off` atau `Test plan:** off` kecuali user memilihnya.
+
+---
+
+**T-PLAN-13 — Test plan dibuat dan tersambung**
+
+Setup: ADR mode, gates on.  
+Expected: `STAGES/overlays/test-plans/TP-<plan-id>.md` ada; header plan `**Test plan:**` menunjuk file itu; setiap phase dengan TC punya `**Test cases:**` dan task `— bukti TC-xx`.
+
+Pass: setiap TC-ID di `## Status TC` muncul di header phase yang sesuai kolom `Phase`.
+
+---
+
+**T-PLAN-14 — Issue-only tanpa test plan**
+
+Input: `bubat-r plan --issues docs/issues/INDEX.md`  
+Expected: header `**Test plan:** off — issue-only`, `**Profil:** P1 — issue-only`, `**Verify:** off`. Tidak ada file TP.
+
+---
+
+### T-TP: `bubat-r test-plan`
+
+**T-TP-01 — TC tidak diturunkan dari task plan**
+
+Setup: plan dengan task `extract verifyToken()` dan gate `go build ./... clean`; ADR risk "token expired diterima".  
+Expected: tidak ada TC yang isinya "build clean" atau menyalin gate task. Ada TC negatif untuk token expired.
+
+Pass: grep Expected TC — tidak ada `go build`, `lint`, atau `coverage`. Risk "token expired" punya TC dengan Sumber `Risk`.
+
+---
+
+**T-TP-02 — Setiap risk tercakup**
+
+Setup: plan dengan 4 risk callout.  
+Expected: tiap risk punya ≥ 1 TC (kolom Sumber), atau baris di `## Di luar cakupan` dengan alasan konkret.
+
+Pass: jumlah risk = jumlah risk unik di Sumber TC + Di luar cakupan.
+
+---
+
+**T-TP-03 — Batas TC per profil**
+
+Setup: profil P2, satu phase kerja dengan 6 kandidat TC unit.  
+Expected: 3 TC unit di phase itu (prioritas risk, lalu negatif); sisanya di Di luar cakupan dengan alasan `batas profil P2`. TC `cek` tidak dihitung.
+
+---
+
+**T-TP-04 — TC `cek` bisa dijalankan mesin**
+
+Expected: setiap TC tipe `cek` punya baris `**Command:**` dan `**Expect:**` dengan nilai `empty` / `exit 0` / `exit <n>` / `contains`.
+
+Pass: awk ekstraksi di `commands/exec.md` › TC cek mengembalikan tepat dua baris per TC cek.
+
+---
+
+**T-TP-05 — Test plan yang ada tidak ditimpa**
+
+Setup: `TP-<plan-id>.md` sudah ada dengan status TC terisi.  
+Input: `bubat-r test-plan <plan-id>`  
+Expected: berhenti dan lapor. File tidak berubah.
+
+---
+
+### T-EXEC: `bubat-r exec` (verifikasi)
+
+**T-EXEC-01 — Test tanpa assertion berarti → FAIL**
+
+Setup: builder menulis test untuk TC-02 yang hanya `if err != nil { t.Fatal(err) }`; Expected TC-02 = error `ErrNegativeBalance`.  
+Expected: verifier menandai TC-02 `FAIL` dengan alasan di Deviation Log; satu putaran perbaikan builder; phase tidak `✔ done` sebelum TC-02 `PASS`.
+
+---
+
+**T-EXEC-02 — Verifier tidak mengubah kode**
+
+Expected: `git rev-parse HEAD` sebelum dan sesudah verifier sama; `git status` bersih di luar `${BUBATR_HOME}`. Kalau berubah: koordinator berhenti.
+
+---
+
+**T-EXEC-03 — Verify `final`**
+
+Setup: plan P2, 3 phase kerja + 3 phase Gate.  
+Expected: tidak ada verifier per phase; TC `cek` dicek koordinator per phase; setelah phase terakhir satu verifier (batch ≤ 10 TC); laporan mengingatkan jangan merge sebelum test plan `✔ pass`.
+
+---
+
+**T-EXEC-04 — Model dan effort dari header**
+
+Setup: header `**Model:** sonnet`, `**Effort:** penulis TC high · builder medium · verifier high`.  
+Expected: spawn builder `model: sonnet, effort: medium`; verifier `model: sonnet, effort: high`. Header tidak ada → parameter tidak dikirim.
+
+---
+
+**T-EXEC-05 — Sapu akhir**
+
+Setup: semua phase `✔ done`, satu TC masih `⏳ pending`.  
+Expected: `**Execution status:** ❌ fail`, TC itu dilaporkan. Koordinator tidak mengubah status TC.
+
+---
+
 ### T-IMP: `bubat-r impact`
 
 **T-IMP-01 — ADR tanpa ## Affected BUBAT-R Areas → error**
@@ -625,20 +833,21 @@ Setup:
 Steps:
 1. `bubat-r adr "pisah reporting gateway ke trx-engine"`
 2. User isi Problem, Keputusan, Migration Plan di ADR. Centang `[x] Runtime boundary`, `[x] Flow`, `[x] Code trace`.
-3. `bubat-r plan ADR-<date>-pisah-reporting-gateway-ke-trx-engine`
-4. Simulate phase execution (update plan phases ke ✅ merged).
+3. `bubat-r plan ADR-<date>-pisah-reporting-gateway-ke-trx-engine` (menghasilkan plan + profil + test plan)
+4. `bubat-r exec <plan-id>`, lalu merge phase (update plan phases ke ✅ merged).
 5. Update ADR Status ke `IMPLEMENTED`.
 6. `bubat-r impact ADR-<date>-pisah-reporting-gateway-ke-trx-engine`
 
 Expected:
 - `STAGES/overlays/adrs/ADR-<date>-pisah-reporting-gateway-ke-trx-engine.md` ada.
-- `STAGES/overlays/plans/refactor-tasklist-pisah-reporting-gateway-ke-trx-engine.md` ada.
+- `STAGES/overlays/plans/PL-<adr-code>.md` ada, dengan header `**Profil:**` dan `**Test plan:**`.
+- `STAGES/overlays/test-plans/TP-PL-<adr-code>.md` ada, `**Execution status:** ✔ pass`.
 - `STAGES/overlays/impact/IMPACT-ADR-<date>-pisah-reporting-gateway-ke-trx-engine.md` ada.
-- `00-workflow-status.md § Active Refactoring Cycles`: row lengkap — ADR path, Plan path, Status IMPLEMENTED, Impact Yes + path.
+- `00-workflow-status.md § Active Refactoring Cycles`: row lengkap — ADR path, Plan path, Test Plan path, Status IMPLEMENTED, Impact Yes + path.
 - IMPACT berisi `04-runtime-map.md`, `05-behavior-spine.md` sebagai HIGH (area Partial sebelumnya).
 - GAP-002 dikutip di ADR Evidence Source.
 
-Pass: semua 3 output files ada, workflow-status row complete, IMPACT priority HIGH untuk area yang Partial.
+Pass: semua 4 output files ada (ADR, plan, test plan, IMPACT), workflow-status row complete, IMPACT priority HIGH untuk area yang Partial.
 
 ---
 
@@ -676,7 +885,7 @@ Pass: dapat trace dari GAP ID ke coverage improvement via ADR + IMPACT tanpa amb
 
 **T-EDGE-01 — Output directories tidak ada → dibuat otomatis**
 
-Setup: `STAGES/overlays/adrs/`, `plans/`, `impact/` tidak ada.  
+Setup: `STAGES/overlays/adrs/`, `plans/`, `test-plans/`, `impact/` tidak ada.  
 Expected: semua direktori dibuat saat command pertama dijalankan.
 
 ---
