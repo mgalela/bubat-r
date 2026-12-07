@@ -126,5 +126,6 @@
 - [ ] `Results` diisi — output acceptance check
 - [ ] `Findings` diisi — temuan tak terduga, keputusan eksekusi
 - [ ] `Notes` diisi — catatan untuk phase berikutnya (boleh kosong)
+- [ ] Jika Findings / Notes memengaruhi phase lain: tambah satu kalimat di header phase itu — `**Baca dulu:** Phase [X] › [Findings|Notes] — [inti temuan + dampaknya]`
 - [ ] Status di tabel phase status diupdate ke ✅ merged + SHA + tanggal
 - [ ] Doc di-commit: `git commit` dengan message `docs: update [slug] phase [N] results`
