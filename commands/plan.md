@@ -10,6 +10,8 @@ Sumber utama tetap ADR. Issue files (mis. output [`lint-to-issues`](~/.claude/sk
 
 > **Test plan:** plan dari ADR selalu dibuat bersama test plan independen sesuai [`commands/test-plan.md`](./test-plan.md). Gates menjawab *seberapa banyak* yang dites; test plan menjawab *perilaku apa* yang harus terbukti. Opt-out: `--no-test-plan "<alasan>"`.
 
+> **Profil:** plan menilai profil risiko (P2 / P3 / P4) dan dari situ memilih lingkup test plan, mode verifikasi, dan effort subagent `exec` — aturan di [`commands/plan-profile.md`](./plan-profile.md). Override: `--profile <Px>`.
+
 ## Intent
 
 ```text
@@ -34,6 +36,13 @@ Opt-out (alasan wajib; kalau kosong, tanya user):
 ```text
 bubat-r plan <adr-id> --no-gates "<alasan>"       # tanpa quality gates
 bubat-r plan <adr-id> --no-test-plan "<alasan>"   # tanpa test plan
+```
+
+Override profil (lihat [`plan-profile.md`](./plan-profile.md#override)):
+
+```text
+bubat-r plan <adr-id> --profile P3
+bubat-r plan <adr-id> --profile P2 "<alasan>"   # di bawah floor: alasan wajib
 ```
 
 ## Path Resolution
@@ -75,16 +84,18 @@ Jalur utama (mode ADR). Kalau `--issues` dipakai, jalankan juga protocol tambaha
    - `Konsekuensi (Negatif)` + risk rows dari `## BUBAT-R Evidence Source` → `## Risk callouts`
    - `Shape Implementasi` inventory table → `### Inventory being replaced / added`
    - ADR `Status`, `Date`, `Owners` → header plan
+   - Hitung **skor profil awal** dan floor ([`plan-profile.md`](./plan-profile.md#waktu-penilaian)). Skor awal ≤ 1 tanpa floor → tanya user soal [P0](./plan-profile.md#p0) sebelum lanjut.
 6. Derive `<slug>` dari ADR title (lowercase, spasi → `-`).
 7. Buat direktori `${BUBATR_HOME}/STAGES/overlays/plans/` jika belum ada.
 8. Tulis refactor plan.
 9. Enforce Phase A rule: Phase A di generated plan selalu additive (schema / stub / DAO). Jika ADR Migration Plan Phase A bukan additive, tambah note di task: `⚠️ Pastikan phase ini additive — jangan cutover di Phase A.`
-10. Terapkan [quality gates](./plan-gates.md) (config, baseline, tiga lapis, phase `Gate:`).
-11. Buat [test plan](#test-plan): jalankan Protocol [`test-plan.md`](./test-plan.md) terhadap plan ini. Derivasi TC oleh subagent dengan context baru; TC dipetakan ke phase, task penulisan test ditambahkan ke plan.
-12. Enforce task granularity dan batas ukuran phase (lihat aturan di bawah). Kalau phase dipecah dan huruf diurutkan ulang, kolom `Phase` dan header TC di test plan ikut diganti.
+10. Terapkan [quality gates](./plan-gates.md) (config, baseline, tiga lapis, phase `Gate:`). Lalu hitung **skor profil final** dengan faktor coverage dari baseline, tulis section `## Profil` dan baris header `**Profil:**` / `**Verify:**` / `**Model:**` / `**Effort:**` ([`plan-profile.md`](./plan-profile.md#output-di-plan)).
+11. Buat [test plan](#test-plan): jalankan Protocol [`test-plan.md`](./test-plan.md) terhadap plan ini, dengan lingkup TC dan effort penulis TC sesuai profil. Derivasi TC oleh subagent dengan context baru; TC dipetakan ke phase, task penulisan test ditambahkan ke plan.
+12. Enforce task granularity dan batas ukuran phase (lihat aturan di bawah). Kalau phase dipecah dan huruf diurutkan ulang, kolom `Phase` dan header TC di test plan ikut diganti. Profil P3: tentukan ulang `**Verify:**` dari jumlah phase kerja setelah pecah (≤ 3 → `final`, lebih → `phase`).
 13. Update `${BUBATR_HOME}/STAGES/A/00-workflow-status.md`:
     - Update baris ADR di `## Active Refactoring Cycles`: isi kolom Plan = path ke plan file, kolom Test Plan = path test plan (atau `off`).
 14. Hitung jumlah phase di plan yang baru ditulis, lalu isi section `## Detail Plans` sesuai [Auto Detail](#auto-detail).
+15. Laporkan ke user: profil + skor (dan peringatan effort sesi kalau P4, lihat [`plan-profile.md`](./plan-profile.md#effort-sesi-plan)), mode verify, jumlah phase, jumlah TC per tipe.
 
 ## Test Plan
 
@@ -101,6 +112,7 @@ Plan dan test plan dibuat berpasangan, tetapi ditulis oleh pihak berbeda:
 - Hasil yang terlihat di plan: baris header `**Test plan:**`, baris `**Test cases:**` di header phase, dan task `tulis test ... — bukti TC-xx` di phase kerja.
 - Task penulisan test dihitung dalam [Phase Size Limit](#phase-size-limit).
 - Status TC tidak ditulis di plan. Status ada di test plan dan diisi verifier saat `exec`.
+- Lingkup TC, batas TC per phase, mode verify, dan effort mengikuti [profil](./plan-profile.md#efek-profil).
 
 ## Auto Detail
 
@@ -163,6 +175,10 @@ Format output mengikuti template yang ditemukan. Selalu ada header:
 **Date opened:** YYYY-MM-DD
 **Status:** ⏳ pending
 **Test plan:** `STAGES/overlays/test-plans/TP-<plan-id>.md`   <!-- atau: off — <alasan> -->
+**Profil:** P3 (skor 6)
+**Verify:** phase   <!-- phase | final | off -->
+**Model:** sonnet
+**Effort:** penulis TC high · builder medium · verifier medium
 ```
 
 Kalau sumbernya issue saja (tanpa ADR), ganti baris `Companion to` dan tambah `Source mode` (lihat [`plan-issues.md`](./plan-issues.md)):
@@ -174,6 +190,10 @@ Kalau sumbernya issue saja (tanpa ADR), ganti baris `Companion to` dan tambah `S
 **Date opened:** YYYY-MM-DD
 **Status:** ⏳ pending
 **Test plan:** off — issue-only
+**Profil:** P1 — issue-only
+**Verify:** off
+**Model:** sonnet
+**Effort:** builder medium
 ```
 
 Phase structure:

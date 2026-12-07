@@ -52,7 +52,7 @@ Available commands — reconstruction:
 Available commands — refactoring SDLC:
 
 - `bubat-r adr <title>` — create ADR sourced from artifacts
-- `bubat-r plan <adr-id>` — generate refactor plan from ADR; auto-detailed at 5+ work phases (issues mode: `--issues`); adds lint / coverage / integration quality gates (`--no-gates "<reason>"` to skip)
+- `bubat-r plan <adr-id>` — generate refactor plan from ADR; auto-detailed at 5+ work phases (issues mode: `--issues`); adds lint / coverage / integration quality gates (`--no-gates "<reason>"` to skip); scores a risk profile P2–P4 that sets test-plan scope, verify mode (phase / final) and subagent effort (`--profile <Px>` to override)
 - `bubat-r plan-detail <plan-id>` — split main plan into per-phase detail files
 - `bubat-r test-plan <plan-id>` — independent behavior test plan (TC per phase, derived from ADR not plan tasks); auto-run by `plan` (`--no-test-plan "<reason>"` to skip), manual only for older plans
 - `bubat-r exec <plan-id> [phase|range]` — execute plan, one fresh builder subagent per phase + one verifier subagent proving the phase's test cases, no worktree

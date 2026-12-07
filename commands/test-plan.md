@@ -58,6 +58,15 @@ Tiap risk callout dan tiap poin Keputusan **wajib** punya TC, atau masuk `## Di 
 
 Satu TC = satu perilaku. Expected ditulis sebagai fakta yang bisa di-assert, bukan "berjalan dengan benar".
 
+### Lingkup per Profil
+
+Profil dari header plan `**Profil:**` (aturan: [`plan-profile.md`](./plan-profile.md#efek-profil)):
+
+- **P2:** hanya sumber Inventory (ekuivalensi + `cek`) dan Risk callout. Keputusan, Konsekuensi, contract tepi, dan non-goals tidak wajib.
+- **P3 / P4:** semua sumber di tabel di atas.
+- Batas TC `unit` / `integration` per phase kerja: P2 = 3, P3 = 5, P4 tanpa batas keras. TC `cek` tidak dihitung. Terlampaui → prioritas Risk callout, lalu kasus negatif; sisanya ke `## Di luar cakupan` dengan alasan `batas profil <Px>`.
+- Plan lama tanpa baris `**Profil:**`: perlakukan sebagai P3.
+
 ### Tipe TC
 
 | Tipe | Bukti | Kapan |
@@ -65,6 +74,15 @@ Satu TC = satu perilaku. Expected ditulis sebagai fakta yang bisa di-assert, buk
 | `unit` | test otomatis di suite biasa | default |
 | `integration` | test di suite integration, dijalankan dengan `up` / `down` dari `quality-gates.yaml` | perilaku yang hanya nyata terhadap service sungguhan. Hanya kalau gates on; selalu dipetakan ke phase `Gate: integration` |
 | `cek` | command non-test (grep, `go list`, query skema) dengan output yang ditentukan | struktur, bukan perilaku (mis. symbol lama hilang, dependency tidak lagi diimport) |
+
+TC `cek` dijalankan koordinator `exec` secara mekanis, tanpa subagent. Karena itu wajib punya dua baris persis ini:
+
+```markdown
+**Command:** `grep -rn 'legacyPost' --include=*.go .`
+**Expect:** empty
+```
+
+`**Expect:**` hanya salah satu dari: `empty` (stdout kosong), `exit 0`, `exit <n>`, `contains \`<teks>\``. Command harus read-only, tidak menulis file, dan tidak menyalakan container. Yang tidak bisa memenuhi ini bukan `cek`; jadikan `unit`.
 
 Gates off: tanpa tipe `integration`. Skenario yang butuh deployment masuk `## Di luar cakupan`.
 
@@ -81,7 +99,7 @@ Gates off: tanpa tipe `integration`. Skenario yang butuh deployment masuk `## Di
 1. Baca plan header. Plan issue-only atau `**Test plan:** off` → berhenti, laporkan. `TP-<plan-id>.md` sudah ada → berhenti, laporkan (test plan yang berjalan tidak ditimpa; tambah TC manual kalau perlu).
 2. Validasi: plan punya ADR companion yang bisa dibaca. Tidak ada → berhenti, laporkan.
 3. Turunkan TC sesuai [Batas Baca](#batas-baca-independensi) dan [Derivasi TC](#derivasi-tc).
-   - Dipanggil dari `bubat-r plan`: spawn **satu** subagent (tanpa worktree) dengan [Prompt Penulis TC](#prompt-penulis-tc). Sesi `plan` tidak menulis TC sendiri.
+   - Dipanggil dari `bubat-r plan`: spawn **satu** subagent (tanpa worktree) dengan [Prompt Penulis TC](#prompt-penulis-tc), `model` dari header `**Model:**` dan `effort` = effort penulis TC di header `**Effort:**` (P2 medium, P3 / P4 high). Sesi `plan` tidak menulis TC sendiri.
    - Dipanggil manual (`bubat-r test-plan`): kerjakan langsung, patuhi Batas Baca.
 4. Tulis `TP-<plan-id>.md` dengan [format](#format-output). Buat direktori `test-plans/` jika belum ada.
 5. Sambungkan ke plan (ini yang membuat test plan dipakai):
@@ -89,7 +107,7 @@ Gates off: tanpa tipe `integration`. Skenario yang butuh deployment masuk `## Di
    - Header tiap phase yang punya TC, setelah `**Depends on:**`: `**Test cases:** TC-03, TC-07`. Bentuk detail: tulis di `phase-<X>.md`.
    - Tiap phase **kerja** yang punya TC `unit`: tambah task penulisan test, satu task per file test (boleh mencakup beberapa TC): `- [ ] tulis test \`<TestName>\` di \`<path_test>\` — bukti TC-03, TC-04 — gate: \`<test cmd> -run <TestName>\` pass`. Builder boleh memakai nama lain asal disebut di Executed changes.
    - Phase `Gate: integration`: tambah task skenario untuk tiap TC `integration`.
-   - TC `cek`: tidak perlu task; verifier menjalankan command-nya.
+   - TC `cek`: tidak perlu task; koordinator `exec` menjalankan command-nya.
 6. Task tambahan tunduk pada [Phase Size Limit](./plan.md#phase-size-limit).
    - Dari `bubat-r plan`: split phase dijalankan sesudah step ini, jadi aman. Setelah huruf phase diurutkan ulang, kolom `Phase` dan header TC di test plan **wajib** ikut diganti.
    - Manual: phase yang jadi lebih dari 10 task → jangan pecah sendiri, laporkan ke user dan sarankan dipecah.
@@ -115,6 +133,8 @@ Aturan:
 - Tiap risk callout dan tiap poin Keputusan: minimal satu TC, atau masuk Di luar cakupan
   dengan alasan konkret.
 - Gates <on|off>. Off: tanpa tipe integration.
+- Profil <P2|P3|P4>: lingkup dan batas TC per phase sesuai "Lingkup per Profil".
+- TC tipe cek wajib punya baris **Command:** dan **Expect:** sesuai format di commands/test-plan.md.
 - Petakan tiap TC ke satu phase sesuai aturan Pemetaan ke Phase.
 
 Jawaban akhir: isi dua section itu saja, lalu satu baris ringkasan jumlah TC per phase.
@@ -156,6 +176,14 @@ Jawaban akhir: isi dua section itu saja, lalu satu baris ringkasan jumlah TC per
 - [ ] test ada dan assertion-nya memeriksa Expected di atas (bukan hanya "tidak error")
 - [ ] `go test ./ledger -run TestLedger_PostEntry` pass
 
+### TC-03: `legacyPost()` tidak lagi dipakai
+
+**Phase:** C — <judul>
+**Tipe:** cek
+**Sumber:** Inventory › `legacyPost()`
+**Command:** `grep -rn 'legacyPost' --include=*.go .`
+**Expect:** empty
+
 ## Di luar cakupan
 
 | Item | Sumber | Alasan |
@@ -168,7 +196,7 @@ Jawaban akhir: isi dua section itu saja, lalu satu baris ringkasan jumlah TC per
 ```
 
 - Kolom `Phase` di `## Status TC` hanya huruf phase. Kolom `Status`: `⏳ pending`, `PASS`, `FAIL`, `BLOCKED`, `WAIVED`.
-- Status `PASS` / `FAIL` / `BLOCKED` hanya diisi verifier (lihat [`exec.md` › Verifier](./exec.md#verifier)). `WAIVED` hanya atas keputusan user, alasannya ditulis di Deviation Log.
+- Status `PASS` / `FAIL` / `BLOCKED` hanya diisi verifier (lihat [`exec.md` › Verifier](./exec.md#verifier)), kecuali TC `cek` yang diisi koordinator (lihat [`exec.md` › TC cek](./exec.md#tc-cek)). `WAIVED` hanya atas keputusan user, alasannya ditulis di Deviation Log.
 - `**Execution status:**`: `⏳ pending` → `🚧 in progress` (TC pertama diverifikasi) → `✔ pass` (semua `PASS` / `WAIVED`) atau `❌ fail`. Diisi koordinator `exec`.
 
 ## Rule

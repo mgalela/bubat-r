@@ -7,6 +7,10 @@
 **Branch base:** `[branch name]`
 **Quality gates:** on
 **Test plan:** `STAGES/overlays/test-plans/TP-[plan-id].md`
+**Profil:** [P2|P3|P4] (skor [n])
+**Verify:** [phase|final|off]
+**Model:** sonnet
+**Effort:** penulis TC [medium|high] · builder medium · verifier [medium|high]
 
 ---
 
@@ -39,6 +43,23 @@
 | Coverage `[package baru]` | `[coverage.per_package]` | baru | > [min_percent]% |
 | Coverage total repo | `[coverage.total]` | [N]% | >= baseline |
 | Integration | `[up cmd]` + `[test cmd]` | belum dijalankan | 0 gagal, 0 skip |
+
+---
+
+## Profil
+
+<!-- Aturan: commands/plan-profile.md. Skor tanpa bukti = 1 (asumsi). -->
+
+**Profil:** [Px] — skor [n], floor: [— | alasan]
+**Penilaian:** otomatis
+
+| Faktor | Skor | Bukti |
+|---|---|---|
+| Perubahan perilaku | [0-2] | [ADR › Keputusan #] |
+| Reversibilitas | [0-2] | [Planned changes / Konsekuensi] |
+| Domain | [0-2] | [path / symbol] |
+| Baseline coverage | [0-2] | [package terendah %] |
+| Risk ADR | [0-2] | [jumlah risk, status evidence] |
 
 ---
 
@@ -196,6 +217,7 @@
 - [ ] Tiap phase punya Acceptance criteria terukur
 - [ ] Baseline lint dan coverage terisi; tiga phase `Gate:` ada di akhir (kecuali gates off)
 - [ ] Test plan ada (atau `off — <alasan>`); tiap risk callout punya TC atau tercatat di `Di luar cakupan`
+- [ ] Profil dinilai dengan bukti per faktor; header `Verify` / `Model` / `Effort` terisi
 - [ ] Rollback path jelas per phase (`git revert <sha>`)
 
 ## Checklist Akhir Tiap Phase
@@ -205,6 +227,6 @@
 - [ ] `Findings` diisi — temuan tak terduga, keputusan eksekusi
 - [ ] `Notes` diisi — catatan untuk phase berikutnya (boleh kosong)
 - [ ] Jika Findings / Notes memengaruhi phase lain: tambah satu kalimat di header phase itu — `**Baca dulu:** Phase [X] › [Findings|Notes] — [inti temuan + dampaknya]`
-- [ ] TC phase ini `PASS` di test plan — diisi verifier, bukan builder
+- [ ] TC phase ini `PASS` di test plan — diisi verifier / koordinator, bukan builder (Verify `final`: TC `unit` / `integration` diverifikasi setelah phase terakhir)
 - [ ] Status di tabel phase status diupdate ke `✔ done` + SHA + tanggal (`✅ merged` setelah merge)
 - [ ] Plan doc dan test plan di-commit di base branch, bukan branch phase: `git commit` dengan message `docs: update [slug] phase [N] results`
