@@ -1,0 +1,203 @@
+# =============================================================================
+# .golangci.yml — golangci-lint v2, profil MEDIUM (template bubat-r)
+# Salin ke root modul Go, lalu sesuaikan:
+#   1. ganti semua `CHANGE_ME_MODULE` dengan nama module di go.mod
+#   2. sesuaikan glob depguard dengan layout project
+#      (default: `internal/<domain>/{model,service,handler,...}.go`)
+#
+# Cara pakai:
+#   golangci-lint run                     # seluruh modul
+#   golangci-lint run ./internal/product/...   # per phase
+#   golangci-lint fmt                     # gofumpt + goimports
+#
+# GATE: tiap phase acceptance wajib `golangci-lint run` clean (exit 0).
+# Temuan → jalankan skill `lint2i` untuk konversi ke berkas issue di
+# `docs/issues/` (LI-YYYYMMDD-NNN-*.md) — jangan abaikan.
+# =============================================================================
+
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+
+# -----------------------------------------------------------------------------
+# LINTERS
+# -----------------------------------------------------------------------------
+linters:
+  default: standard   # errcheck, govet, ineffassign, staticcheck, unused
+
+  enable:
+    # --- Prioritas tinggi: bug & error handling (kode LLM) ---
+    - errorlint
+    - nilerr
+    - nilnil
+    - bodyclose
+    - sqlclosecheck
+    - rowserrcheck
+    - contextcheck
+    - noctx
+    - exhaustive
+    - unparam
+    - gosec
+
+    # --- Kompleksitas & ukuran ---
+    - gocognit
+    - cyclop
+    - nestif
+    - funlen
+    - dupl
+
+    # --- Arsitektur ---
+    - depguard
+    - importas
+
+    # --- Kualitas gaya & kebersihan ---
+    - revive
+    - gocritic
+    - misspell
+    - mnd
+    - wastedassign
+    - unconvert
+    - prealloc
+
+  settings:
+    gocognit:
+      min-complexity: 20
+
+    cyclop:
+      max-complexity: 15
+      package-average: 0.0
+
+    nestif:
+      min-complexity: 5
+
+    funlen:
+      lines: 80
+      statements: 50
+      ignore-comments: true
+
+    dupl:
+      threshold: 150
+
+    exhaustive:
+      default-signifies-exhaustive: true
+
+    gosec:
+      excludes: []
+
+    misspell:
+      locale: US
+
+    mnd:
+      # Angka wajar, tidak diflag. Sesuaikan bila domain butuh
+      # konstanta khusus.
+      ignored-numbers:
+        - "0"
+        - "1"
+        - "2"
+        - "10"
+        - "100"
+      checks:
+        - argument
+        - case
+        - condition
+        - operation
+        - return
+
+    importas:
+      no-unaliased: true
+
+    revive:
+      rules:
+        - name: var-naming
+        - name: error-return
+        - name: error-strings
+        - name: error-naming
+        - name: if-return
+        - name: increment-decrement
+        - name: indent-error-flow
+        - name: superfluous-else
+        - name: unreachable-code
+        - name: redefines-builtin-id
+
+    gocritic:
+      enabled-tags:
+        - diagnostic
+        - style
+        - performance
+      disabled-checks:
+        - commentFormatting
+        - hugeParam
+
+    # -------------------------------------------------------------------------
+    # DEPGUARD — layout flat: `internal/<domain>/{model,service,handler,...}.go`.
+    # Aturan: file pure data (`model.go`) & invariant guard WAJIB bersih dari
+    # framework/transport/DB. handler.go boleh net/http. service.go boleh DB.
+    # Sesuaikan glob bila project nanti split sub-package (transport/repository).
+    # -------------------------------------------------------------------------
+    depguard:
+      rules:
+        pure-model:
+          list-mode: lax
+          files:
+            - "**/internal/*/model.go"
+            - "**/internal/*/installment.go"
+            - "**/internal/*/eligibility.go"
+            - "**/internal/*/condition.go"
+            - "**/internal/*/allocation.go"
+            - "**/internal/*/approved_guard.go"
+            - "**/internal/*/invariant_guard.go"
+          deny:
+            - pkg: "net/http"
+              desc: "pure model/rule file tidak boleh tahu transport HTTP"
+            - pkg: "database/sql"
+              desc: "pure model/rule file tidak boleh bergantung driver DB"
+            - pkg: "github.com/jmoiron/sqlx"
+              desc: "pure model/rule file tidak boleh import driver/ORM"
+            - pkg: "gorm.io/gorm"
+              desc: "pure model/rule file tidak boleh import ORM"
+            - pkg: "CHANGE_ME_MODULE/cmd"
+              desc: "domain tidak boleh impor entrypoint cmd"
+
+  exclusions:
+    generated: lax
+    rules:
+      - path: _test\.go
+        linters:
+          - funlen
+          - dupl
+          - gosec
+          - gocognit
+          - cyclop
+          - noctx
+          - gocritic
+          - bodyclose
+      - path: mock_.*\.go
+        linters:
+          - revive
+          - unparam
+
+# -----------------------------------------------------------------------------
+# FORMATTERS
+# -----------------------------------------------------------------------------
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    gofumpt:
+      # module-path: gofumpt tanpa module-path mengelompokkan import `internal/...`
+      # sebagai stdlib (rule #307) — beda dengan goimports local-prefixes.
+      # Set eksplisit agar gofumpt memperlakukan CHANGE_ME_MODULE/* sebagai import lokal.
+      module-path: CHANGE_ME_MODULE
+    goimports:
+      local-prefixes:
+        - "CHANGE_ME_MODULE"
+
+# -----------------------------------------------------------------------------
+# ISSUES
+# -----------------------------------------------------------------------------
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
