@@ -33,7 +33,8 @@
 | Sub-branches | per phase (`[slug]-a-[title]`, `[slug]-b-[title]`, ...) |
 | Promotion | tidak auto-promote sebelum acceptance green |
 | Hook bypass | tidak pernah `--no-verify`, tidak pernah `--no-gpg-sign` |
-| Status stamp | update tabel phase status (SHA + date) setelah tiap merge |
+| Status stamp | `✔ done` + SHA + date setelah phase di-commit, `✅ merged` setelah merge |
+| Plan doc | tidak di-commit di branch phase — commit di base branch |
 | Rollback | `git revert <sha>` per phase |
 
 ---
@@ -61,6 +62,7 @@
 |---|---|
 | ⏳ pending | belum mulai |
 | 🚧 in progress | sedang dikerjakan |
+| ✔ done | selesai (task + acceptance tercentang, gate hijau, ter-commit), belum merge |
 | ✅ merged | selesai, sudah merge |
 | ⏭ deferred | ditunda ke wave berikutnya |
 | ❌ abandoned | dibatalkan, alasan di Notes |
@@ -127,5 +129,5 @@
 - [ ] `Findings` diisi — temuan tak terduga, keputusan eksekusi
 - [ ] `Notes` diisi — catatan untuk phase berikutnya (boleh kosong)
 - [ ] Jika Findings / Notes memengaruhi phase lain: tambah satu kalimat di header phase itu — `**Baca dulu:** Phase [X] › [Findings|Notes] — [inti temuan + dampaknya]`
-- [ ] Status di tabel phase status diupdate ke ✅ merged + SHA + tanggal
-- [ ] Doc di-commit: `git commit` dengan message `docs: update [slug] phase [N] results`
+- [ ] Status di tabel phase status diupdate ke `✔ done` + SHA + tanggal (`✅ merged` setelah merge)
+- [ ] Plan doc di-commit di base branch, bukan branch phase: `git commit` dengan message `docs: update [slug] phase [N] results`
