@@ -93,12 +93,7 @@ Lanjut → profil P2. Jangan matikan apa pun tanpa jawaban user.
 
 ## Effort Sesi Plan
 
-Effort sesi `plan` tidak bisa diubah dari dalam. Profil final P4 → tulis di `## Profil` dan laporkan ke user:
-
-```text
-Profil P4. Bagian kritis (penulisan TC) sudah dijalankan dengan effort high. Kalau sesi
-plan ini berjalan di bawah effort high, pertimbangkan jalankan ulang plan dengan effort high.
-```
+Profil tidak mengubah effort sesi `plan` itu sendiri. Sesi plan selesai dengan effort apa pun ia berjalan; jangan sarankan menjalankan ulang plan karena effort. Kebutuhan berpikir lebih dalam pada profil tinggi sudah ditangani lewat effort penulis TC (high mulai P3) dan verifier (high di P4).
 
 ## Override
 

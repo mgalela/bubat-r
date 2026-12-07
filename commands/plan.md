@@ -95,7 +95,7 @@ Jalur utama (mode ADR). Kalau `--issues` dipakai, jalankan juga protocol tambaha
 13. Update `${BUBATR_HOME}/STAGES/A/00-workflow-status.md`:
     - Update baris ADR di `## Active Refactoring Cycles`: isi kolom Plan = path ke plan file, kolom Test Plan = path test plan (atau `off`).
 14. Hitung jumlah phase di plan yang baru ditulis, lalu isi section `## Detail Plans` sesuai [Auto Detail](#auto-detail).
-15. Laporkan ke user: profil + skor (dan peringatan effort sesi kalau P4, lihat [`plan-profile.md`](./plan-profile.md#effort-sesi-plan)), mode verify, jumlah phase, jumlah TC per tipe.
+15. Laporkan ke user: profil + skor, mode verify, jumlah phase, jumlah TC per tipe.
 
 ## Test Plan
 
