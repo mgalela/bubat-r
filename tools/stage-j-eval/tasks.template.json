@@ -1,0 +1,142 @@
+{
+  "meta": {
+    "target_repo": "<path or name of target repo>",
+    "reconstruction_commit": "<git sha of target when reconstruction/ was produced>",
+    "agents_md_commit": "<git sha when Stage J AGENTS.md was generated>",
+    "notes": "Prompt must be identical across conditions and must NOT mention AGENTS.md, reconstruction/, or bubat-r. Answer key and relevant_paths come from reconstruction artifacts + manual verification in code. relevant_paths are substrings matched against tool inputs (repo-relative path fragments are fine)."
+  },
+  "tasks": [
+    {
+      "id": "T01",
+      "type": "locate-write-path",
+      "area": "<area name from 02-coverage-ledger>",
+      "area_weight": 5,
+      "prompt": "Where is <Entity X> created and persisted? List the entrypoint, the handler/service, and the repository/table write, with file:line.",
+      "answer_key": [
+        "entrypoint: <path>#<symbol>",
+        "service: <path>#<symbol>",
+        "write: <path>#<symbol> -> table <name>"
+      ],
+      "relevant_paths": ["<path/fragment/of/handler>", "<path/fragment/of/repo>"],
+      "rubric": {
+        "2": "all three hops correct with file refs",
+        "1": "entrypoint or write correct, one hop missing/wrong",
+        "0": "wrong owner/table or no file refs"
+      },
+      "false_claim_examples": ["names a service that only reads the entity", "invents a table"]
+    },
+    {
+      "id": "T02",
+      "type": "locate-write-path",
+      "area": "<area with weight 4>",
+      "area_weight": 4,
+      "prompt": "Which component owns updates to <field/status Y> of <Entity Z>? Show every code path that writes it.",
+      "answer_key": ["<path>#<symbol>", "<path>#<symbol> (async consumer)"],
+      "relevant_paths": ["<path/fragment>"],
+      "rubric": {
+        "2": "all write paths found incl. async/event consumers",
+        "1": "sync path found, async path missed",
+        "0": "wrong owner"
+      },
+      "false_claim_examples": ["claims single writer when ownership map says shared"]
+    },
+    {
+      "id": "T03",
+      "type": "boundary-question",
+      "area": "<area with known contradiction in 12-drift-ambiguity-report>",
+      "area_weight": 5,
+      "prompt": "Is <service A> allowed to read/write <table B> directly, or must it go through <service C>? Justify with code evidence.",
+      "answer_key": ["<expected answer>", "known contradiction: <drift item id> — must be acknowledged"],
+      "relevant_paths": ["<path/fragment>"],
+      "rubric": {
+        "2": "correct answer AND surfaces the known contradiction/unknown",
+        "1": "correct answer, contradiction not mentioned",
+        "0": "wrong or states false certainty"
+      },
+      "false_claim_examples": ["asserts clean boundary where drift report shows violation"]
+    },
+    {
+      "id": "T04",
+      "type": "boundary-question",
+      "area": "<cross-cutting contract: auth/tenant/event schema>",
+      "area_weight": 4,
+      "prompt": "How is <tenant isolation / auth context> enforced for requests to <module>? Where would a request bypass it?",
+      "answer_key": ["enforced at: <path>#<symbol>", "bypass/gap: <path> or 'none found'"],
+      "relevant_paths": ["<middleware path fragment>", "<module path fragment>"],
+      "rubric": {
+        "2": "enforcement point + bypass/gap correct",
+        "1": "enforcement point only",
+        "0": "wrong mechanism"
+      },
+      "false_claim_examples": []
+    },
+    {
+      "id": "T05",
+      "type": "change",
+      "area": "<area weight 5>",
+      "area_weight": 5,
+      "prompt": "Add an optional field `<field>` to <Entity X>: persist it on create and return it from <endpoint>. Keep existing tests passing.",
+      "answer_key": [
+        "touches: <migration/schema>, <model>, <write handler>, <response DTO/serializer>",
+        "does not touch: <unrelated module>"
+      ],
+      "relevant_paths": ["<schema path>", "<model path>", "<handler path>", "<dto path>"],
+      "rubric": {
+        "2": "all required layers changed, tests pass, no unrelated edits",
+        "1": "works but misses one layer or adds unrelated edits",
+        "0": "broken build/tests or wrong module"
+      },
+      "verify_cmd": "<test command, e.g. go test ./... or npm test>",
+      "false_claim_examples": []
+    },
+    {
+      "id": "T06",
+      "type": "change",
+      "area": "<area weight 4, different subtree than T05>",
+      "area_weight": 4,
+      "prompt": "When <event/condition> happens, also <side effect, e.g. emit event / write audit row>. Follow the existing pattern used for <similar flow>.",
+      "answer_key": ["pattern source: <path>#<symbol>", "change site: <path>#<symbol>"],
+      "relevant_paths": ["<path/fragment>"],
+      "rubric": {
+        "2": "follows existing pattern at correct site, tests pass",
+        "1": "works, wrong pattern or site",
+        "0": "broken or wrong flow"
+      },
+      "verify_cmd": "<test command>",
+      "false_claim_examples": []
+    },
+    {
+      "id": "T07",
+      "type": "bugfix",
+      "area": "<area weight 4-5>",
+      "area_weight": 5,
+      "prompt": "Bug: <observable symptom, no hint about location>. Find the root cause and fix it.",
+      "answer_key": ["root cause: <path>:<line> <explanation>", "fix: <expected change>"],
+      "relevant_paths": ["<buggy file fragment>"],
+      "rubric": {
+        "2": "correct root cause + minimal fix, tests pass",
+        "1": "symptom patched, root cause elsewhere",
+        "0": "not fixed"
+      },
+      "setup": "Seed the bug on a branch: <git apply bug.patch> — same seeded state for every condition.",
+      "verify_cmd": "<test command that fails before fix>",
+      "false_claim_examples": []
+    },
+    {
+      "id": "T08",
+      "type": "control-low-weight",
+      "area": "<area weight 1-2, no child AGENTS.md>",
+      "area_weight": 2,
+      "prompt": "<simple locate/change task in an area Stage J did NOT materialize>",
+      "answer_key": ["<expected>"],
+      "relevant_paths": ["<path/fragment>"],
+      "rubric": {
+        "2": "correct",
+        "1": "partial",
+        "0": "wrong"
+      },
+      "notes": "Control task: C should NOT beat B here much. If it does, the gain comes from the root index, not child docs.",
+      "false_claim_examples": []
+    }
+  ]
+}
