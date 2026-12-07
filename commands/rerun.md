@@ -166,7 +166,7 @@ When `--impact <adr-id>` is provided:
 ### Always-updated artifacts (regardless of scope)
 
 After the per-stage loop, always update regardless of which stages ran:
-- `02-coverage-ledger.md` — re-score all rows where evidence was marked stale or added.
+- `STAGES/A/02-coverage-ledger.md` — re-score all rows where evidence was marked stale or added.
 - `12-drift-ambiguity-report.md` — add new contradictions found, mark resolved ones.
 - `00-workflow-status.md` — update coverage snapshot section.
 

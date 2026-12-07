@@ -52,11 +52,8 @@ Default stages: all stages marked `Done` in `00-workflow-status.md`.
 |       | `A/03-main-spine.md`             | `<out>/03-main-spine.md`                                          |
 |       | `A/docr-candidates.md`           | `<out>/docr-candidates.md`                                        |
 | B     | `B/04-runtime-map.md`            | `<out>/04-runtime-map.md`                                         |
-|       | `B/02-coverage-ledger.md`        | `<out>/02-coverage-ledger.md`                                     |
 | C     | `C/05-behavior-spine.md`         | `<out>/05-behavior-spine.md`                                      |
-|       | `C/02-coverage-ledger.md`        | `<out>/02-coverage-ledger.md`                                     |
 | D     | `D/06-ownership-map.md`          | `<out>/06-ownership-map.md`                                       |
-|       | `D/02-coverage-ledger.md`        | `<out>/02-coverage-ledger.md`                                     |
 | E     | `E/07-domain-map.md`             | `<out>/07-domain-map.md`                                          |
 | F     | `F/08-contract-map.md`           | `<out>/08-contract-map.md`                                        |
 | G     | `G/09-component-map.md`          | `<out>/09-component-map.md`                                       |
@@ -65,7 +62,6 @@ Default stages: all stages marked `Done` in `00-workflow-status.md`.
 |       | `H/12-drift-ambiguity-report.md` | `<out>/12-drift-ambiguity-report.md`                              |
 | I     | `I/gaps/*.md`                    | `<out>/gaps/`                                                     |
 |       | `I/13-readiness-verdict.md`      | `<out>/13-readiness-verdict.md`                                   |
-|       | `I/02-coverage-ledger.md`        | `<out>/02-coverage-ledger.md`                                     |
 |       | `I/11-reference-design.md`       | `<out>/11-reference-design.md`                                    |
 |       | `I/12-drift-ambiguity-report.md` | `<out>/12-drift-ambiguity-report.md`                              |
 | J     | `J/docr-export-report.md`        | `<out>/docr-export-report.md`                                     |

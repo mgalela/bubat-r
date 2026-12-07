@@ -6,6 +6,8 @@ Sumber utama tetap ADR. Issue files (mis. output [`lint-to-issues`](~/.claude/sk
 
 > **Mode `--issues`:** semua aturan issue (flags, protocol tambahan, parsing, phase derivation, gate command, lint config, coverage) ada di [`commands/plan-issues.md`](./plan-issues.md). File ini hanya jalur ADR murni.
 
+> **Quality gates:** setiap plan wajib memuat gate lint, coverage, dan integration test sesuai [`commands/plan-gates.md`](./plan-gates.md). Baca file itu sebelum menulis plan. Opt-out: `--no-gates "<alasan>"`.
+
 ## Intent
 
 ```text
@@ -68,15 +70,24 @@ Jalur utama (mode ADR). Kalau `--issues` dipakai, jalankan juga protocol tambaha
 7. Buat direktori `${BUBATR_HOME}/STAGES/overlays/plans/` jika belum ada.
 8. Tulis refactor plan.
 9. Enforce Phase A rule: Phase A di generated plan selalu additive (schema / stub / DAO). Jika ADR Migration Plan Phase A bukan additive, tambah note di task: `⚠️ Pastikan phase ini additive — jangan cutover di Phase A.`
-10. Enforce task granularity (lihat aturan di bawah).
+10. Terapkan [quality gates](./plan-gates.md) (config, baseline, tiga lapis), lalu enforce task granularity dan batas ukuran phase (lihat aturan di bawah).
 11. Update `${BUBATR_HOME}/STAGES/A/00-workflow-status.md`:
     - Update baris ADR di `## Active Refactoring Cycles`: isi kolom Plan = path ke plan file.
-12. Tulis ke plan file section `## Detail Plans` dengan placeholder:
-    ```markdown
-    ## Detail Plans
+12. Hitung jumlah phase di plan yang baru ditulis, lalu isi section `## Detail Plans` sesuai [Auto Detail](#auto-detail).
 
-    _Belum dibuat. Jalankan `bubat-r plan-detail <plan-id>` untuk generate per-phase detail files._
-    ```
+## Auto Detail
+
+Auto detail berlaku kalau plan punya sumber ADR (termasuk ADR + `--issues`). Plan issue-only selalu satu file dengan placeholder di bawah, berapa pun jumlah phase-nya.
+
+- **5 phase kerja atau lebih** → otomatis jalankan seluruh Protocol [`plan-detail.md`](./plan-detail.md) terhadap plan tersebut, tanpa menunggu user. Hasil akhir: main plan sebagai index + status tracker, satu file per phase di `STAGES/overlays/plans/<plan-id>/`. Beri tahu user bahwa plan dibuat dalam bentuk detail beserta jumlah phase-nya.
+- **Kurang dari 5 phase kerja** (atau issue-only) → tetap satu file. Tulis placeholder:
+  ```markdown
+  ## Detail Plans
+
+  _Belum dibuat. Jalankan `bubat-r plan-detail <plan-id>` untuk generate per-phase detail files._
+  ```
+
+Jumlah phase kerja = jumlah section phase di plan final **tanpa** phase berjudul `Gate:`, bukan jumlah phase di `Migration Plan` ADR. Kalau plan jadi bentuk detail, phase `Gate:` ikut dapat file sendiri.
 
 ## Task Granularity Rules
 
@@ -101,6 +112,19 @@ Jika ADR Migration Plan masih high-level: decompose per file/symbol yang disebut
 Junior developer harus bisa kerjakan satu task tanpa membaca seluruh ADR.
 
 Aturan tambahan khusus task turunan issue ada di [`plan-issues.md`](./plan-issues.md#task-granularity--tambahan-issue).
+
+## Phase Size Limit
+
+Satu phase harus selesai dalam satu context baru (satu subagent `bubat-r exec`).
+
+- **Maksimal 10 task per phase.** Item `### Acceptance` tidak dihitung.
+- Lebih dari 10 → pecah jadi beberapa phase. Jangan menggabungkan task atau membuatnya abstrak supaya muat.
+- Task kurang dari 10 tetapi berat (banyak file, rewrite besar, test suite lama) → boleh dipecah juga.
+- Titik potong: tiap phase hasil pecahan harus bisa di-commit sendiri dengan build dan gate hijau.
+- Huruf phase diurutkan ulang (A, B, C, ...), `Depends on` dan tabel `Phase status` ikut disesuaikan.
+- Total phase (termasuk phase `Gate:`) maksimal 26, satu huruf `A`–`Z`. Lebih dari itu: jangan tulis plan, laporkan jumlahnya ke user dan sarankan ADR / issue dipecah jadi beberapa plan.
+
+Pecah phase dilakukan sebelum hitungan [Auto Detail](#auto-detail).
 
 ## Output: Refactor Plan File
 

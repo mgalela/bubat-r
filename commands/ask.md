@@ -37,7 +37,7 @@ bubat-r has **no `shared/` manifest / ndjson index** — route by category, then
 **Tier 0 — orient (always, cheap, ~3KB).**
 
 1. `${BUBATR_HOME}/STAGES/A/00-workflow-status.md` — `## Stage Checklist` tells which stages are `Done` (which artifacts exist) and which are `Not Run`/`Blocked`; flags research/gap/late-doc overlays.
-2. latest `02-coverage-ledger.md` (check `STAGES/I/` → `STAGES/D/` → `STAGES/C/` → `STAGES/B/` → `STAGES/A/`) — **coverage gate.** Map the question to a dimension row; `## Weighted Coverage by Critical Dimension` gives the exact `EV-NNN` range, and `## Critical Gaps` + `## Uncovered / Unknown` settle the Answer Mode (`Covered`/`Open`/`Accepted Gap`/`Contradicted`/`Unknown`) before any deep read.
+2. `STAGES/A/02-coverage-ledger.md` — **coverage gate.** Map the question to a dimension row; `## Weighted Coverage by Critical Dimension` gives the exact `EV-NNN` range, and `## Critical Gaps` + `## Uncovered / Unknown` settle the Answer Mode (`Covered`/`Open`/`Accepted Gap`/`Contradicted`/`Unknown`) before any deep read.
 
 **Tier 1 — classify the question, open the cheapest answering artifact for that category.** One read, targeted section:
 

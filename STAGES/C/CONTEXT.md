@@ -61,7 +61,7 @@ Exit criteria:
 Write output to this stage directory first:
 
 - `STAGES/C/05-behavior-spine.md`
-- `STAGES/C/02-coverage-ledger.md` (updated copy from Stage B)
+- `STAGES/A/02-coverage-ledger.md` (updated in place; no stage copy)
 
 After stage done, mark as `Done` in `00-workflow-status.md`.
 

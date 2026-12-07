@@ -22,7 +22,7 @@ bubat-r research "which runtimes consume tenant events" for tenant-isolation max
 
 1. Determine `${BUBATR_HOME}` — directory containing `bubat-r`.
 2. Read existing canonical artifacts if present:
-   - latest `02-coverage-ledger.md` (check `STAGES/I/` → `STAGES/D/` → `STAGES/C/` → `STAGES/B/` → `STAGES/A/`)
+   - `STAGES/A/02-coverage-ledger.md`
    - latest `12-drift-ambiguity-report.md` (check `STAGES/I/` → `STAGES/H/`)
    - related `STAGES/I/gaps/GAP-*.md`
 3. Frame research question and success condition.

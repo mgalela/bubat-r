@@ -105,7 +105,7 @@ Write output to this stage directory first:
 
 - `STAGES/I/gaps/GAP-NNN-<area>.md` (new file per gap, copied from `gaps/GAP-000-template.md`)
 - `STAGES/I/13-readiness-verdict.md`
-- `STAGES/I/02-coverage-ledger.md` (updated)
+- `STAGES/A/02-coverage-ledger.md` (updated in place; no stage copy)
 - `STAGES/I/11-reference-design.md` (updated)
 - `STAGES/I/12-drift-ambiguity-report.md` (updated)
 

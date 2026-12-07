@@ -5,6 +5,7 @@
 **Date opened:** YYYY-MM-DD
 **Status:** ⏳ pending
 **Branch base:** `[branch name]`
+**Quality gates:** on
 
 ---
 
@@ -25,6 +26,21 @@
 
 ---
 
+## Quality gates
+
+**Config:** `quality-gates.yaml` — aturan: `commands/plan-gates.md`
+**Baseline SHA:** `[sha]`
+
+| Gate | Command | Baseline | Target |
+|---|---|---|---|
+| Lint | `[lint.command]` | [N] temuan | 0 |
+| Coverage `[package disentuh]` | `[coverage.per_package]` | [N]% | > [min_percent]% |
+| Coverage `[package baru]` | `[coverage.per_package]` | baru | > [min_percent]% |
+| Coverage total repo | `[coverage.total]` | [N]% | >= baseline |
+| Integration | `[up cmd]` + `[test cmd]` | belum dijalankan | 0 gagal, 0 skip |
+
+---
+
 ## Branch strategy
 
 | Concern | Rule |
@@ -33,7 +49,8 @@
 | Sub-branches | per phase (`[slug]-a-[title]`, `[slug]-b-[title]`, ...) |
 | Promotion | tidak auto-promote sebelum acceptance green |
 | Hook bypass | tidak pernah `--no-verify`, tidak pernah `--no-gpg-sign` |
-| Status stamp | update tabel phase status (SHA + date) setelah tiap merge |
+| Status stamp | `✔ done` + SHA + date setelah phase di-commit, `✅ merged` setelah merge |
+| Plan doc | tidak di-commit di branch phase — commit di base branch |
 | Rollback | `git revert <sha>` per phase |
 
 ---
@@ -61,6 +78,7 @@
 |---|---|
 | ⏳ pending | belum mulai |
 | 🚧 in progress | sedang dikerjakan |
+| ✔ done | selesai (task + acceptance tercentang, gate hijau, ter-commit), belum merge |
 | ✅ merged | selesai, sudah merge |
 | ⏭ deferred | ditunda ke wave berikutnya |
 | ❌ abandoned | dibatalkan, alasan di Notes |
@@ -109,6 +127,60 @@
 
 ---
 
+<!-- Tiga phase Gate di bawah: aturan di commands/plan-gates.md. Hapus semuanya kalau quality gates off.
+     Section yang tidak ditulis di sini (Summary, Planned/Executed changes, Results, Findings, Notes) sama dengan Phase A. -->
+
+## Phase [X] — Gate: lint
+
+**Status:** ⏳ pending  
+**Commit SHA:** —  
+**Depends on:** [semua phase kerja]
+
+### Tasks
+
+- [ ] [target: `path/file`] [rule] — [perbaikan] — gate: `[lint.new_command atau lint scoped]` 0 temuan
+- [ ] hapus suppression / ignore sementara Phase A (mode issues) — gate: daftar Phase A tidak tersisa
+
+### Acceptance
+
+- [ ] `[lint.command]` exit 0, 0 temuan
+- [ ] build clean, test suite pass
+- [ ] coverage total >= baseline − toleransi
+
+## Phase [Y] — Gate: coverage
+
+**Status:** ⏳ pending  
+**Commit SHA:** —  
+**Depends on:** [X]
+
+### Tasks
+
+- [ ] [target: `path/file_test`] test untuk `[fungsi]` — [kasus] — gate: `[test cmd]` pass
+
+### Acceptance
+
+- [ ] `[coverage.per_package]`: package disentuh > [min_percent]%, package lain >= baseline
+- [ ] `[coverage.total]` >= [baseline total]% (tanpa toleransi)
+- [ ] `[lint.command]` tetap 0 temuan
+
+## Phase [Z] — Gate: integration
+
+**Status:** ⏳ pending  
+**Commit SHA:** —  
+**Depends on:** [Y]
+
+### Tasks
+
+- [ ] [target: `test/integration/...`] [skenario] — gate: test ada dan memanggil service nyata
+- [ ] `[up]` → health check → `[test]` → `[down]` — gate: 0 gagal, 0 skip
+
+### Acceptance
+
+- [ ] integration: [N] pass, 0 fail, 0 skip (tulis di Results)
+- [ ] `[lint.command]` tetap 0 temuan, coverage tetap memenuhi target Phase [Y]
+
+---
+
 ## Checklist Sebelum Mulai
 
 - [ ] Companion ADR sudah ada dan Status bukan `IMPLEMENTED`
@@ -118,6 +190,7 @@
 - [ ] Branch strategy table diisi lengkap
 - [ ] Phase A selalu additive (schema / DAO / stub) — bukan cutover
 - [ ] Tiap phase punya Acceptance criteria terukur
+- [ ] Baseline lint dan coverage terisi; tiga phase `Gate:` ada di akhir (kecuali gates off)
 - [ ] Rollback path jelas per phase (`git revert <sha>`)
 
 ## Checklist Akhir Tiap Phase
@@ -126,5 +199,6 @@
 - [ ] `Results` diisi — output acceptance check
 - [ ] `Findings` diisi — temuan tak terduga, keputusan eksekusi
 - [ ] `Notes` diisi — catatan untuk phase berikutnya (boleh kosong)
-- [ ] Status di tabel phase status diupdate ke ✅ merged + SHA + tanggal
-- [ ] Doc di-commit: `git commit` dengan message `docs: update [slug] phase [N] results`
+- [ ] Jika Findings / Notes memengaruhi phase lain: tambah satu kalimat di header phase itu — `**Baca dulu:** Phase [X] › [Findings|Notes] — [inti temuan + dampaknya]`
+- [ ] Status di tabel phase status diupdate ke `✔ done` + SHA + tanggal (`✅ merged` setelah merge)
+- [ ] Plan doc di-commit di base branch, bukan branch phase: `git commit` dengan message `docs: update [slug] phase [N] results`
