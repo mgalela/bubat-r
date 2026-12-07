@@ -29,6 +29,7 @@ bubat-r plan --issues docs/issues/LI-20260806-00*.md
 | `--group-by <key>` | Grouping phase untuk issue: `tool`, `lang`, `severity`, `dir`, `fixable`. | `tool` |
 | `--label <short>` | Suffix pendek untuk filename plan (≤30 char, no spaces). | — |
 | `--force` | Tetap tulis walau ada issue yang sudah punya `plan:` pointer ke plan lain. | off |
+| `--no-gates "<alasan>"` | Matikan quality gates (lihat [`plan-gates.md`](./plan-gates.md#opt-out)). Alasan wajib. | gates on |
 
 ## Issue Source Lookup
 
@@ -139,7 +140,7 @@ Fallback kalau issue bukan format `lint-to-issues`:
 Berlaku untuk Kasus 2 (issues tanpa ADR). Urutan phase deterministik:
 
 1. **Phase A — baseline & tooling (selalu additive).**
-   Isi: baca config linter yang ada di repo (`.golangci.yml`, `eslint.config.mjs`, `ruff.toml`, dst.), pin config tersebut, catat baseline count per rule dari hasil lint aktual, tambah CI job lint dalam mode **non-blocking**. Tidak ada perbaikan kode di Phase A.
+   Isi: baca config linter yang ada di repo (`.golangci.yml`, `eslint.config.mjs`, `ruff.toml`, dst.), pin config tersebut, catat baseline count per rule dari hasil lint aktual, tambah CI job lint dalam mode **non-blocking**. Tidak ada perbaikan kode di Phase A. Suppression / allowlist / ignore sementara (kalau perlu) didaftar lengkap di `### Planned changes` dan tiap item jadi task eksplisit — ini satu-satunya pengecualian [Anti-Akal](./plan-gates.md#anti-akal) di Phase A.
    Gate: `<lint cmd>` jalan dan angka temuan == angka di `## Source Issues`. Kalau beda, plan sudah stale → stop, regenerate.
    Baseline count dicatat per-rule di `### Summary` phase, format: `Baseline: 17 typecheck, 7 errcheck, 2 mnd → total 26`.
    Config linter yang dibaca harus dicatat di `### Planned changes` sebagai referensi (`## Lint configuration`).
@@ -151,8 +152,9 @@ Berlaku untuk Kasus 2 (issues tanpa ADR). Urutan phase deterministik:
    Satu bucket = satu phase. Bucket >12 task dipecah jadi phase berurutan (`C`, `D`, ...), pemecahan per direktori — bukan per occurrence acak.
 
 3. **Phase terakhir — enforce gate.** Kalau quality gates aktif, phase ini adalah `Gate: lint` di [`plan-gates.md`](./plan-gates.md#3-phase-penutup), disusul `Gate: coverage` dan `Gate: integration`.
-   Isi: naikkan CI lint jadi blocking, hapus baseline/suppression sementara yang ditambah di Phase A.
-   Gate: `<lint cmd>` exit 0 tanpa allowlist.
+   Isi: naikkan CI lint jadi blocking, hapus semua suppression / allowlist / ignore sementara yang didaftar di Phase A.
+   Gate: `<lint cmd>` exit 0 tanpa allowlist; daftar sementara Phase A tidak tersisa satu pun.
+   Gates off: phase ini tetap ada dengan nama `enforce gate`.
 
 Aturan tambahan:
 
@@ -241,13 +243,13 @@ Kalau angka tidak cocok dengan `occurrences` di issue: issue stale, lint sudah b
 
 ### Verifikasi config tidak berubah
 
-Di Phase terakhir (enforce gate), pastikan config linter **tidak berubah** dari baseline Phase A (kecuali perubahan yang disengaja seperti penambahan `ignores`):
+Di Phase terakhir (enforce gate / `Gate: lint`), config linter harus **identik dengan sebelum Phase A**. Ignore / allowlist sementara Phase A sudah dihapus. Yang boleh tersisa hanya ignore permanen untuk path bukan kode sumber (`dist/`, `.svelte-kit/`, kode generated) yang tercatat di `### Planned changes` Phase A:
 
 ```markdown
 ### Acceptance
 
-- [ ] `.golangci.yml` identik dengan baseline Phase A (kecuali perubahan yang terdokumentasi)
-- [ ] `eslint.config.mjs` hanya berubah di bagian `ignores` (penambahan `.svelte-kit/`)
+- [ ] `git diff <SHA sebelum Phase A> -- .golangci.yml` kosong
+- [ ] `git diff <SHA sebelum Phase A> -- eslint.config.mjs` hanya menambah `.svelte-kit/` di `ignores` (tercatat di Phase A)
 ```
 
 ## Coverage Rule

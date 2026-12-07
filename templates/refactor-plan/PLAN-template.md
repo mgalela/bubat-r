@@ -29,12 +29,14 @@
 ## Quality gates
 
 **Config:** `quality-gates.yaml` — aturan: `commands/plan-gates.md`
+**Baseline SHA:** `[sha]`
 
 | Gate | Command | Baseline | Target |
 |---|---|---|---|
-| Lint | `[cmd]` | [N] temuan | 0 |
-| Coverage `[package]` | `[cmd]` | [N]% | > 90% |
-| Coverage total repo | `[cmd]` | [N]% | >= baseline |
+| Lint | `[lint.command]` | [N] temuan | 0 |
+| Coverage `[package disentuh]` | `[coverage.per_package]` | [N]% | > [min_percent]% |
+| Coverage `[package baru]` | `[coverage.per_package]` | baru | > [min_percent]% |
+| Coverage total repo | `[coverage.total]` | [N]% | >= baseline |
 | Integration | `[up cmd]` + `[test cmd]` | belum dijalankan | 0 gagal, 0 skip |
 
 ---
@@ -125,13 +127,57 @@
 
 ---
 
+<!-- Tiga phase Gate di bawah: aturan di commands/plan-gates.md. Hapus semuanya kalau quality gates off.
+     Section yang tidak ditulis di sini (Summary, Planned/Executed changes, Results, Findings, Notes) sama dengan Phase A. -->
+
 ## Phase [X] — Gate: lint
+
+**Status:** ⏳ pending  
+**Commit SHA:** —  
+**Depends on:** [semua phase kerja]
+
+### Tasks
+
+- [ ] [target: `path/file`] [rule] — [perbaikan] — gate: `[lint.new_command atau lint scoped]` 0 temuan
+- [ ] hapus suppression / ignore sementara Phase A (mode issues) — gate: daftar Phase A tidak tersisa
+
+### Acceptance
+
+- [ ] `[lint.command]` exit 0, 0 temuan
+- [ ] build clean, test suite pass
+- [ ] coverage total >= baseline − toleransi
 
 ## Phase [Y] — Gate: coverage
 
+**Status:** ⏳ pending  
+**Commit SHA:** —  
+**Depends on:** [X]
+
+### Tasks
+
+- [ ] [target: `path/file_test`] test untuk `[fungsi]` — [kasus] — gate: `[test cmd]` pass
+
+### Acceptance
+
+- [ ] `[coverage.per_package]`: package disentuh > [min_percent]%, package lain >= baseline
+- [ ] `[coverage.total]` >= [baseline total]% (tanpa toleransi)
+- [ ] `[lint.command]` tetap 0 temuan
+
 ## Phase [Z] — Gate: integration
 
-[Struktur section sama dengan Phase A. Isi: `commands/plan-gates.md`. Hapus kalau quality gates off.]
+**Status:** ⏳ pending  
+**Commit SHA:** —  
+**Depends on:** [Y]
+
+### Tasks
+
+- [ ] [target: `test/integration/...`] [skenario] — gate: test ada dan memanggil service nyata
+- [ ] `[up]` → health check → `[test]` → `[down]` — gate: 0 gagal, 0 skip
+
+### Acceptance
+
+- [ ] integration: [N] pass, 0 fail, 0 skip (tulis di Results)
+- [ ] `[lint.command]` tetap 0 temuan, coverage tetap memenuhi target Phase [Y]
 
 ---
 

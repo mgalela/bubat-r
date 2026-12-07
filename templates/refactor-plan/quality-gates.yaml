@@ -1,17 +1,37 @@
 # bubat-r quality gates. Salin ke ${BUBATR_HOME}/quality-gates.yaml, isi sesuai project.
 # Semua command dijalankan dari root project target.
+# Aturan: commands/plan-gates.md. File ini tidak boleh diubah selama exec.
+# Command tidak boleh menulis file ke working tree (git status harus tetap bersih).
 
 lint:
-  command: "golangci-lint run ./..."   # harus exit 0 dengan 0 temuan
+  command: "golangci-lint run ./..."                       # target akhir: exit 0, 0 temuan
+  # Temuan baru saja, relatif ke {base} (SHA sebelum phase). Dipakai acceptance tiap phase kerja.
+  # Tool tanpa mode diff: kosongkan, exec membandingkan jumlah temuan per file sebelum / sesudah.
+  new_command: "golangci-lint run --new-from-rev={base} ./..."
 
 coverage:
-  command: "go test -coverprofile=coverage.out ./... && go tool cover -func=coverage.out"
-  min_percent: 90                      # package yang disentuh plan harus di atas angka ini
+  # Satu baris per package: "<package> ... <persen>%".
+  per_package: "go test -cover ./..."
+  # Satu angka total repo. Profile ditulis di luar working tree.
+  total: "go test -coverprofile=${TMPDIR:-/tmp}/bubatr-cover.out ./... >/dev/null && go tool cover -func=${TMPDIR:-/tmp}/bubatr-cover.out | tail -1"
+  min_percent: 90          # target package yang disentuh phase kerja (lihat plan-gates.md › Target)
+  total_tolerance: 0.5     # penurunan total yang masih diterima di phase kerja (poin persen)
+  exclude:                 # package tanpa target > min_percent
+    - "./cmd/..."
+    - "**/mocks/**"
+    - "**/*_gen.go"
 
 integration:
+  project: "bubatr-test"   # compose project khusus: up / down hanya menyentuh container milik project ini
   compose_file: "docker-compose.test.yml"
-  up: "docker compose -f docker-compose.test.yml up -d --build"
+  up: "docker compose -p bubatr-test -f docker-compose.test.yml up -d --build"
   health_check: "curl -fsS http://localhost:8080/healthz"
   health_timeout_seconds: 120
-  test: "go test -tags=integration -v ./test/integration/..."
-  down: "docker compose -f docker-compose.test.yml down"
+  test: "go test -tags=integration -count=1 -v ./test/integration/..."
+  down: "docker compose -p bubatr-test -f docker-compose.test.yml down"   # tanpa -v
+
+# File yang tidak boleh berubah selama exec kecuali task menyebutnya eksplisit.
+# Diisi saat config dibuat, dari file yang benar-benar ada di repo.
+protected:
+  - ".golangci.yml"
+  - "docker-compose.test.yml"

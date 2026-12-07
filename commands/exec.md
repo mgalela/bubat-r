@@ -15,7 +15,7 @@ bubat-r exec STAGES/overlays/plans/PL-ADR-20260718-001.md A-C
 
 Phase memakai satu huruf `A`–`Z` (lihat [`plan.md`](./plan.md#phase-size-limit), huruf diurutkan ulang setelah phase dipecah). Rentang `A-C` inklusif, urut alfabet. Huruf yang tidak ada di plan: berhenti, laporkan.
 
-Menjalankan command ini berarti user mengizinkan: spawn subagent, ubah kode sesuai plan, dan commit per phase. Push, merge, dan deploy **tidak** termasuk. Build, up, dan down container test lokal yang ditunjuk `quality-gates.yaml` **boleh** (lihat [`plan-gates.md`](./plan-gates.md#integration)); itu bukan deploy.
+Menjalankan command ini berarti user mengizinkan: spawn subagent, ubah kode sesuai plan, dan commit per phase. Push, merge, dan deploy **tidak** termasuk. Build, up, dan down container test lokal milik compose project `integration.project` di `quality-gates.yaml` **boleh** (lihat [`plan-gates.md`](./plan-gates.md#integration)); itu bukan deploy. Izin ini tidak berlaku kalau header plan `**Quality gates:** off`.
 
 ## Aturan Keras
 
@@ -57,15 +57,28 @@ Tanpa phase file, potong dulu section phase dari plan file: `awk '/^## Phase <X>
    - Phase yang diminta lewat argumen tapi sudah `✔ done` / `✅ merged`: jangan dijalankan ulang, laporkan ke user.
    - Ukuran phase: hitung item task di section Tasks (cukup hitung, jangan baca isinya). Lebih dari 10 (lihat [`plan.md`](./plan.md#phase-size-limit)): peringatkan user, sarankan dipecah, tunggu keputusan.
 3. Untuk setiap phase, urut sesuai dependency:
-   a. Siapkan branch (lihat [Branch](#branch)), lalu catat `PRE=$(git rev-parse HEAD)` dan `sha256sum` `quality-gates.yaml` (jika ada). Tandai `🚧 in progress` di tabel `Phase status`.
+   a. Siapkan branch (lihat [Branch](#branch)), lalu catat `PRE=$(git rev-parse HEAD)` dan, kalau gates on, `sha256sum ${BUBATR_HOME}/quality-gates.yaml`. Tandai `🚧 in progress` di tabel `Phase status`.
    b. Spawn satu subagent dengan [Prompt Subagent](#prompt-subagent). Tunggu sampai selesai. Jika lapor `PARTIAL`: ikuti [Resume](#resume) dulu, baru lanjut ke c.
-   c. Verifikasi laporan, jangan percaya begitu saja: branch aktif = branch phase (`git branch --show-current`), commit SHA baru di branch ini (`git log --format=%H $PRE..HEAD` memuatnya), tidak ada commit yang menyentuh `${BUBATR_HOME}` (`git diff --stat $PRE..HEAD -- ${BUBATR_HOME}` kosong), `git status` bersih di luar `${BUBATR_HOME}`, tidak ada `- [ ]` tersisa di section Tasks dan Acceptance phase itu, `git worktree list` tidak bertambah, hash `quality-gates.yaml` sama, tidak ada suppression baru (`git diff $PRE..HEAD | grep -nE '^\+.*(nolint|eslint-disable|noqa|#\[allow|rubocop:disable|shellcheck disable)'` kosong, kecuali yang diizinkan task) dan config linter / coverage tidak berubah (`git diff --name-only $PRE..HEAD`), kecuali perubahan yang diminta task.
+   c. Verifikasi laporan, jangan percaya begitu saja: branch aktif = branch phase (`git branch --show-current`), commit SHA baru di branch ini (`git log --format=%H $PRE..HEAD` memuatnya), tidak ada commit yang menyentuh `${BUBATR_HOME}` (`git diff --stat $PRE..HEAD -- ${BUBATR_HOME}` kosong), `git status` bersih di luar `${BUBATR_HOME}`, tidak ada `- [ ]` tersisa di section Tasks dan Acceptance phase itu, `git worktree list` tidak bertambah, lalu [Cek Anti-Akal](#cek-anti-akal).
    d. Update status phase ke `✔ done` + SHA + tanggal di tabel `Phase status`, header `**Status:**` / `**Commit SHA:**` phase, dan tabel `Detail Plans` (jika ada). `✅ merged` hanya jika sudah benar-benar merge.
    e. Jangan commit dokumen plan. Lihat [State Plan](#state-plan).
 4. Berhenti (lihat [Kondisi Berhenti](#kondisi-berhenti)) atau lanjut ke phase berikutnya.
 5. Laporkan ke user: tabel phase / status / SHA, temuan penting, command untuk melanjutkan, dan pengingat bahwa perubahan dokumen plan belum di-commit (lihat [State Plan](#state-plan)).
 
 Phase dianggap **selesai** (`✔ done`, memenuhi dependency phase berikutnya) jika semua task dan acceptance tercentang, gate hijau, dan sudah di-commit.
+
+### Cek Anti-Akal
+
+Selalu dijalankan, gates on maupun off. Hasil tidak kosong yang tidak disebut eksplisit di task (lihat pengecualian [`plan-gates.md` › Anti-Akal](./plan-gates.md#anti-akal)) = verifikasi gagal.
+
+```bash
+# suppression lint / type / coverage dan test yang di-skip / di-only, di baris yang ditambah
+git diff $PRE..HEAD | grep -nE '^\+.*(nolint|eslint-disable|noqa|#\[allow|rubocop:disable|shellcheck disable|@ts-ignore|@ts-expect-error|@ts-nocheck|type: *ignore|pragma: *no cover|istanbul ignore|c8 ignore|v8 ignore|t\.Skip|\.skip\(|\.only\(|\bxit\(|\bxdescribe\(|pytest\.mark\.(skip|xfail)|@Disabled|@Ignore)'
+# file protected berubah (daftar dari quality-gates.yaml › protected; gates off: config linter / coverage yang ada di repo)
+git diff --name-only $PRE..HEAD -- <protected...>
+# gates on: hash quality-gates.yaml sama dengan step a
+sha256sum ${BUBATR_HOME}/quality-gates.yaml
+```
 
 ## Branch
 
@@ -96,17 +109,21 @@ Commit dokumen plan (oleh user, setelah exec) memakai `docs: update <slug> phase
 Kerjakan Phase <X> dari plan <path plan>. File phase: <path phase file atau section>.
 Test plan: <path test-plan-phase-<X>.md atau ->.
 Branch: <nama branch> (sudah aktif, jangan buat atau pindah branch).
+Base phase ({base} di acceptance lint): <PRE>.
 
 Aturan:
 - Kerja langsung di working tree ini. DILARANG memakai git worktree.
 - Jangan spawn subagent lain.
 - Sebelum mulai, baca: file phase, Goal, non-goals, Quality gates, dan Risk callouts di plan.
-- Dilarang demi meloloskan gate: menambah suppression lint, mengubah config linter / coverage
-  atau `quality-gates.yaml`, menulis test tanpa assertion berarti, skip atau hapus test.
-  Pengecualian hanya yang tertulis eksplisit di task.
-- Integration test: rebuild image dari kode ini, hanya container test lokal dari
-  `quality-gates.yaml`, jangan hapus volume, matikan hanya yang kamu nyalakan. Container tidak
-  sehat atau endpoint bukan lokal: BLOCKED. Dilarang mengganti dengan mock. Test ter-skip = gagal.
+- Dilarang demi meloloskan gate: menambah suppression lint / type / coverage, mengubah file
+  `protected` atau `quality-gates.yaml`, menulis test tanpa assertion berarti, skip / only /
+  hapus test. Pengecualian hanya yang tertulis eksplisit di task. Koordinator memeriksa diff.
+- Command gate tidak boleh meninggalkan file di working tree (profile coverage, report).
+- Integration test (hanya kalau gates on): pakai command `up` / `down` dari `quality-gates.yaml`
+  apa adanya (compose project khusus, rebuild dari kode ini, down tanpa -v, down tetap
+  dijalankan walau test gagal). Project itu sudah punya container sebelum up, container tidak
+  sehat, bentrok port, atau endpoint bukan lokal: BLOCKED. Dilarang mengganti dengan mock.
+  0 test jalan atau ada test ter-skip = gagal.
 - Kalau phase ini punya baris `**Baca dulu:**`, baca bagian yang ditunjuk, hanya itu.
   Selain itu jangan baca phase lain. Membuka file phase lain hanya boleh untuk
   menambah baris `**Baca dulu:**` (lihat di bawah).

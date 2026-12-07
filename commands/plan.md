@@ -122,6 +122,7 @@ Satu phase harus selesai dalam satu context baru (satu subagent `bubat-r exec`).
 - Task kurang dari 10 tetapi berat (banyak file, rewrite besar, test suite lama) → boleh dipecah juga.
 - Titik potong: tiap phase hasil pecahan harus bisa di-commit sendiri dengan build dan gate hijau.
 - Huruf phase diurutkan ulang (A, B, C, ...), `Depends on` dan tabel `Phase status` ikut disesuaikan.
+- Total phase (termasuk phase `Gate:`) maksimal 26, satu huruf `A`–`Z`. Lebih dari itu: jangan tulis plan, laporkan jumlahnya ke user dan sarankan ADR / issue dipecah jadi beberapa plan.
 
 Pecah phase dilakukan sebelum hitungan [Auto Detail](#auto-detail).
 
