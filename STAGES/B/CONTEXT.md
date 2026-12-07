@@ -51,7 +51,7 @@ Exit criteria:
 Write output to this stage directory first:
 
 - `STAGES/B/04-runtime-map.md`
-- `STAGES/B/02-coverage-ledger.md` (updated copy from Stage A)
+- `STAGES/A/02-coverage-ledger.md` (updated in place; no stage copy)
 
 After stage done, mark as `Done` in `00-workflow-status.md`.
 

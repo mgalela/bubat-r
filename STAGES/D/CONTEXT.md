@@ -51,7 +51,7 @@ Exit criteria:
 Write output to this stage directory first:
 
 - `STAGES/D/06-ownership-map.md`
-- `STAGES/D/02-coverage-ledger.md` (updated copy from Stage C)
+- `STAGES/A/02-coverage-ledger.md` (updated in place; no stage copy)
 
 After stage done, mark as `Done` in `00-workflow-status.md`.
 

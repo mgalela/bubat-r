@@ -12,13 +12,13 @@ bubat-r status [target-path]
 
 Determine `${BUBATR_HOME}` — directory containing `bubat-r`.
 
-For `02-coverage-ledger.md`: read from the latest Done stage that produced it — check `STAGES/I/` first, then `STAGES/D/`, `STAGES/C/`, `STAGES/B/`, `STAGES/A/`.
+`02-coverage-ledger.md` lives only in `STAGES/A/02-coverage-ledger.md`; every stage reads and updates it there.
 For `12-drift-ambiguity-report.md`: check `STAGES/I/` first, then `STAGES/H/`.
 
 ## Reads
 
 - `${BUBATR_HOME}/STAGES/A/00-workflow-status.md` first
-- latest `02-coverage-ledger.md` per resolution rule above
+- `STAGES/A/02-coverage-ledger.md`
 - latest `12-drift-ambiguity-report.md` per resolution rule above
 - `${BUBATR_HOME}/STAGES/I/gaps/*.md` if Stage I ran
 - `${BUBATR_HOME}/STAGES/I/13-readiness-verdict.md` if present

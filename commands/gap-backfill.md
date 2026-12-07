@@ -39,7 +39,7 @@ Determine `${BUBATR_HOME}` — directory containing `bubat-r` marker file.
 - RES source: `${BUBATR_HOME}/STAGES/overlays/research/<res-slug>.md`
   - If not found, search all `*.md` in that dir for filename containing `<res-slug>` (partial match, case-insensitive).
 - Gap output: `${BUBATR_HOME}/STAGES/I/gaps/GAP-<gap-id>-<area>.md`
-- Coverage ledger: latest `02-coverage-ledger.md` per standard resolution rule (I → D → C → B → A).
+- Coverage ledger: `STAGES/A/02-coverage-ledger.md`.
 - Workflow status: `${BUBATR_HOME}/STAGES/A/00-workflow-status.md`
 - Readiness verdict: `${BUBATR_HOME}/STAGES/I/13-readiness-verdict.md` (if exists)
 

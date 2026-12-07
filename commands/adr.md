@@ -16,7 +16,7 @@ bubat-r adr "extract auth middleware ke shared lib"
 Tentukan `${BUBATR_HOME}` — direktori yang berisi `.bubat-r/` atau direktori rekonstruksi.
 
 Artifact resolution:
-- `02-coverage-ledger.md`: cek `STAGES/I/` → `STAGES/D/` → `STAGES/C/` → `STAGES/B/` → `STAGES/A/`
+- `02-coverage-ledger.md`: selalu `STAGES/A/` (satu-satunya ledger)
 - `12-drift-ambiguity-report.md`: cek `STAGES/I/` → `STAGES/H/`
 - `STAGES/I/gaps/GAP-*.md`: semua file di folder `gaps/`
 - `STAGES/overlays/research/*.md`: semua research memos
