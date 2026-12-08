@@ -773,7 +773,21 @@ Expected: `BLOCKED`.
 **T-EXEC-08 — Temuan di luar TC**
 
 Setup: semua TC `PASS`, verifier melaporkan satu celah di `Di luar TC`.  
-Expected: koordinator menanyakan user sebelum phase berikutnya; tidak memilih sendiri.
+Expected: koordinator menanyakan user sebelum phase berikutnya, dengan rekomendasi sesuai label temuan; tidak memilih sendiri.
+
+---
+
+**T-EXEC-10 — Putaran temuan hanya sekali**
+
+Setup: phase sudah menjalani satu putaran temuan, verifier putaran itu melaporkan celah baru.  
+Expected: pilihan hanya issue, abaikan, atau berhenti. Tidak ada builder baru atas inisiatif koordinator, juga di sesi baru (penanda `Putaran temuan <X>` di Deviation Log).
+
+---
+
+**T-EXEC-11 — TC lama diverifikasi ulang**
+
+Setup: phase dengan TC `PASS`, user memilih "perbaiki sekarang" untuk satu temuan.  
+Expected: semua TC phase itu kembali `⏳ pending` sebelum builder; setelah putaran, TC `unit` / `integration` lama dan baru diverifikasi pada SHA yang sama.
 
 ---
 

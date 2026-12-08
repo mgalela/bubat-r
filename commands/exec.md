@@ -282,19 +282,56 @@ Aturan:
 
 Jawaban akhir, maksimal 12 baris: satu baris per TC (ID, status, alasan singkat),
 lalu `Di luar TC:` cacat atau celah yang kamu temukan tetapi tidak dicakup Expected mana pun
-(file / route, bukti, sudah diuji atau hanya terbaca; atau -). Temuan di luar TC tidak
-mengubah status TC.
+(file / route, bukti; atau -), satu baris per temuan, diawali tiga label:
+[phase|lama] — muncul dari diff phase ini, atau sudah ada di base;
+[cacat|celah-test] — perilaku salah, atau perilaku benar yang tidak dijaga test;
+[diuji|terbaca] — kamu reproduksi, atau hanya dari membaca kode.
+Temuan di luar TC tidak mengubah status TC.
 ```
 
 ## Temuan di Luar TC
 
-TC `PASS` tidak berarti phase tanpa celah. Temuan `Di luar TC` dari verifier, atau temuan builder tentang cacat nyata, tidak boleh berhenti di laporan akhir. Setelah phase ditandai, dan sebelum phase berikutnya, tanya user per temuan:
+TC `PASS` tidak berarti phase tanpa celah. Temuan `Di luar TC` dari verifier, atau temuan builder tentang cacat nyata, tidak boleh berhenti di laporan akhir. Setelah phase ditandai, dan sebelum phase berikutnya, tanyakan semua temuan phase itu ke user sekaligus, satu pilihan per temuan:
 
-1. perbaiki sekarang — tambah TC baru di test plan (`Sumber: verifier <phase>`), phase kembali `🚧 in progress`, satu builder perbaikan, lalu TC cek dan verifier;
+1. perbaiki sekarang — masuk [Putaran Temuan](#putaran-temuan);
 2. jadikan issue — tulis di `Di luar cakupan` test plan dengan alasan dan tujuan tindak lanjut;
 3. abaikan — catat di Deviation Log dengan alasan.
 
-Koordinator tidak memilih sendiri.
+Koordinator tidak memilih sendiri, tetapi wajib menandai satu rekomendasi:
+
+| Temuan | Rekomendasi |
+|---|---|
+| `phase` + `cacat` | perbaiki sekarang |
+| `lama` (sudah ada di base) | issue; kerjakan terpisah dari base supaya bisa dirilis tanpa menunggu plan ini |
+| `celah-test`, atau `terbaca` saja | issue |
+| menyentuh non-goal plan | issue; "perbaiki sekarang" berarti mengubah non-goal, sebutkan itu di pilihannya |
+
+Temuan keamanan atau kehilangan data, apa pun rekomendasinya, disampaikan jelas di teks biasa sebelum bertanya.
+
+### Putaran Temuan
+
+**Maksimal satu putaran temuan per phase.** Penandanya baris `Putaran temuan <X>` di Deviation Log, jadi tetap berlaku di sesi baru. Temuan yang muncul dari putaran itu tidak ditawari "perbaiki sekarang": pilihannya issue, abaikan, atau berhenti (user yang menentukan apakah jadi phase atau plan baru). Tanpa batas ini setiap verifier membuka putaran berikutnya.
+
+Semua temuan yang dipilih "perbaiki sekarang" dikerjakan dalam putaran yang sama. Kalau task tambahannya membuat phase melewati [batas task](./plan.md#phase-size-limit): jangan ditambahkan, katakan ke user, tawarkan issue atau phase baru.
+
+1. Test plan: tambah TC per temuan (`Sumber: verifier <X>`, baris di `## Status TC` dan section `### TC-xx`). Tulis Expected sebagai perilaku yang bisa dibuktikan; kata mutlak ("selalu", "semua") hanya kalau memang tidak ada pengecualian.
+2. Test plan: kembalikan **semua** TC phase ini ke `⏳ pending`, termasuk yang sudah `PASS` (putaran ini mengubah kode di bawahnya). Tambah baris Deviation Log `Putaran temuan <X>` berisi TC baru dan keputusan user.
+3. Phase file: tambah task `- [ ] … — bukti TC-xx`, tambah TC di `**Test cases:**`, kosongkan lagi checkbox `### Acceptance`, status `🚧 in progress` (juga di tabel plan).
+4. [Commit dokumen](#state-plan), catat `PRE` baru, spawn satu builder dengan [Prompt Subagent](#prompt-subagent) ditambah:
+
+   ```text
+   Putaran temuan. Phase ini sudah pernah selesai dan dibuka lagi atas keputusan user.
+   Kerjakan hanya task yang belum tercentang, lalu penuhi ulang semua Acceptance.
+   Test case baru: <TC-ID, ...>. Test case lama phase ini (<TC-ID, ...>) harus tetap terpenuhi.
+   Tambahkan, jangan hapus, isi Executed changes, Results, Findings, Notes.
+   Celah sejenis di luar task: jangan diperbaiki, tulis di Findings.
+   ```
+
+   Commit message: `refactor(<slug>): phase <X> — temuan <TC-ID, ...>`. Temuan `lama` yang layak dibawa ke base: minta commit tersendiri.
+5. Step 3c, [TC cek](#tc-cek) semua TC `cek` phase ini, lalu [Verifier](#verifier) untuk **semua** TC `unit` / `integration` phase ini. Verify `final`: verifier tetap menunggu akhir.
+6. `FAIL` mengikuti aturan perbaikan di [Verifier](#verifier). Lulus: tandai phase `✔ done` lagi.
+
+TC phase **sebelumnya** tidak diverifikasi ulang; yang menjaganya test suite di Acceptance. Kalau diff putaran mengubah kode milik phase sebelumnya, sebut di laporan akhir.
 
 ## Petunjuk Antar Phase
 
@@ -328,7 +365,7 @@ Jangan `git reset`, `git checkout --`, atau `git stash` untuk membersihkan sisa 
 
 Subagent yang berhenti dengan `PARTIAL` (task tersisa, tanpa error atau keputusan tertunda) boleh dilanjutkan dengan **satu** subagent baru memakai prompt yang sama. Ceklis yang sudah tercentang jadi titik lanjut. Jika masih `PARTIAL`: berhenti, sarankan phase dipecah.
 
-Menjalankan ulang `bubat-r exec <plan-id>` melanjutkan dari phase belum selesai pertama. Phase `🚧 in progress` yang Tasks + Acceptance-nya sudah tercentang semua dan punya commit kode di branch plan (berhenti karena verifier): jangan spawn builder, langsung ke step 3c lalu [Verifier](#verifier) dengan `PRE` = commit sebelum commit pertama phase itu.
+Menjalankan ulang `bubat-r exec <plan-id>` melanjutkan dari phase belum selesai pertama. Phase yang berhenti di tengah [Putaran Temuan](#putaran-temuan) (ada baris `Putaran temuan <X>`, task belum tercentang semua) dilanjutkan dengan prompt putaran temuan, bukan dihitung sebagai putaran baru. Phase `🚧 in progress` yang Tasks + Acceptance-nya sudah tercentang semua dan punya commit kode di branch plan (berhenti karena verifier): jangan spawn builder, langsung ke step 3c lalu [Verifier](#verifier) dengan `PRE` = commit sebelum commit pertama phase itu.
 
 ## Rule
 
