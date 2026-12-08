@@ -68,12 +68,12 @@
 | Concern | Rule |
 |---|---|
 | Base | `[branch]` |
-| Sub-branches | per phase (`[slug]-a-[title]`, `[slug]-b-[title]`, ...) |
+| Branch plan | satu branch untuk semua phase: `[slug]`, kode dan dokumen di-commit di sini |
 | Promotion | tidak auto-promote sebelum acceptance green |
 | Hook bypass | tidak pernah `--no-verify`, tidak pernah `--no-gpg-sign` |
 | Status stamp | `✔ done` + SHA + date setelah phase di-commit, `✅ merged` setelah merge |
-| Plan doc | tidak di-commit di branch phase — commit di base branch |
-| Rollback | `git revert <sha>` per phase |
+| Plan doc | commit terpisah dari kode, di branch plan |
+| Rollback | `git revert <sha>` commit kode per phase |
 
 ---
 
@@ -229,4 +229,4 @@
 - [ ] Jika Findings / Notes memengaruhi phase lain: tambah satu kalimat di header phase itu — `**Baca dulu:** Phase [X] › [Findings|Notes] — [inti temuan + dampaknya]`
 - [ ] TC phase ini `PASS` di test plan — diisi verifier / koordinator, bukan builder (Verify `final`: TC `unit` / `integration` diverifikasi setelah phase terakhir)
 - [ ] Status di tabel phase status diupdate ke `✔ done` + SHA + tanggal (`✅ merged` setelah merge)
-- [ ] Plan doc dan test plan di-commit di base branch, bukan branch phase: `git commit` dengan message `docs: update [slug] phase [N] results`
+- [ ] Plan doc dan test plan di-commit di branch plan, terpisah dari commit kode: `docs([slug]): phase [N] — selesai`

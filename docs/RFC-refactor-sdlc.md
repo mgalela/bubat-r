@@ -340,6 +340,12 @@ Prinsip: yang dinilai adalah tujuan akhir endpoint, bukan alamatnya (tunnel ke s
 
 ---
 
+## Branch dan State
+
+Satu branch per plan: kode semua phase dan dokumen plan / test plan berada di lineage yang sama. Desain sebelumnya (branch per phase, dokumen di-commit di base) membuat branch phase tidak memuat status terbaru, sehingga `exec` yang dilanjutkan bisa mengira phase yang sudah selesai masih pending. Commit kode (subagent) dan commit dokumen (koordinator) tetap terpisah supaya rollback kode tidak menghapus catatan.
+
+---
+
 ## Extension: `00-workflow-status.md`
 
 Tambah section `## Active Refactoring Cycles` setelah `## Active Gaps`:
@@ -768,6 +774,15 @@ Expected: `BLOCKED`.
 
 Setup: semua TC `PASS`, verifier melaporkan satu celah di `Di luar TC`.  
 Expected: koordinator menanyakan user sebelum phase berikutnya; tidak memilih sendiri.
+
+---
+
+**T-EXEC-09 — State ikut branch plan**
+
+Setup: `exec <plan-id> A`, lalu di sesi baru `exec <plan-id> B`.  
+Expected: keduanya di branch yang sama; run kedua melihat A `✔ done`; tiap commit berisi kode saja atau dokumen saja.
+
+Pass: `git log --name-only` — tidak ada commit yang mencampur `${BUBATR_HOME}` dan kode; `git status` bersih setelah run.
 
 ---
 

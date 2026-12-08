@@ -15,7 +15,7 @@ bubat-r exec STAGES/overlays/plans/PL-ADR-20260718-001.md A-C
 
 Phase memakai satu huruf `A`–`Z` (lihat [`plan.md`](./plan.md#phase-size-limit), huruf diurutkan ulang setelah phase dipecah). Rentang `A-C` inklusif, urut alfabet. Huruf yang tidak ada di plan: berhenti, laporkan.
 
-Menjalankan command ini berarti user mengizinkan: spawn subagent (builder dan verifier), ubah kode sesuai plan, dan commit per phase. Push, merge, dan deploy **tidak** termasuk. Build, up, dan down deployment test lokal milik `integration` di `quality-gates.yaml` **boleh** (lihat [`plan-gates.md`](./plan-gates.md#integration)); itu bukan deploy. Izin ini tidak berlaku kalau header plan `**Quality gates:** off`. Izin ini juga **tidak** mencakup `environment.external_writes`: tulisan itu butuh persetujuan user tiap run, sebelum spawn subagent yang akan memicunya.
+Menjalankan command ini berarti user mengizinkan: spawn subagent (builder dan verifier), ubah kode sesuai plan, dan commit per phase (kode dan dokumen plan, di branch plan). Push, merge, dan deploy **tidak** termasuk. Build, up, dan down deployment test lokal milik `integration` di `quality-gates.yaml` **boleh** (lihat [`plan-gates.md`](./plan-gates.md#integration)); itu bukan deploy. Izin ini tidak berlaku kalau header plan `**Quality gates:** off`. Izin ini juga **tidak** mencakup `environment.external_writes`: tulisan itu butuh persetujuan user tiap run, sebelum spawn subagent yang akan memicunya.
 
 ## Aturan Keras
 
@@ -48,13 +48,13 @@ awk '/^### (Tasks|Acceptance)/{f=1;next} /^### /{f=0} f' <phase-file> | grep -c 
 # TC milik phase <X> (semua status)
 awk -F'|' -v p=<X> '/^## Status TC/{f=1;next} /^## /{f=0} f {gsub(/ /,"",$3); if ($3==p) print $2}' <tp-file>
 # TC milik phase <X> yang belum PASS / WAIVED (kosong = lulus)
-awk -F'|' -v p=<X> '/^## Status TC/{f=1;next} /^## /{f=0} f {gsub(/ /,"",$3); if ($3==p && $7 !~ /PASS|WAIVED/) print $2 $7}' <tp-file>
+awk -F'|' -v p=<X> '/^## Status TC/{f=1;next} /^## /{f=0} f {gsub(/ /,"",$3); if ($3==p && $4 !~ /PASS|WAIVED/) print $2 $4}' <tp-file>
 # seluruh TC yang belum PASS / WAIVED
-awk -F'|' '/^## Status TC/{f=1;next} /^## /{f=0} f && $2 ~ /TC-/ && $7 !~ /PASS|WAIVED/ {print $2 $3 $7}' <tp-file>
+awk -F'|' '/^## Status TC/{f=1;next} /^## /{f=0} f && $2 ~ /TC-/ && $4 !~ /PASS|WAIVED/ {print $2 $3 $4}' <tp-file>
 # TC milik phase <X> per tipe (t=cek, atau t=unit|integration untuk verifier), yang belum PASS / WAIVED
-awk -F'|' -v p=<X> -v t='<tipe-regex>' '/^## Status TC/{f=1;next} /^## /{f=0} f {gsub(/ /,"",$3); gsub(/ /,"",$4); if ($3==p && $4 ~ "^(" t ")$" && $7 !~ /PASS|WAIVED/) print $2}' <tp-file>
+awk -F'|' -v p=<X> -v t='<tipe-regex>' '/^## Status TC/{f=1;next} /^## /{f=0} f {gsub(/ /,"",$3); gsub(/ /,"",$5); if ($3==p && $5 ~ "^(" t ")$" && $4 !~ /PASS|WAIVED/) print $2}' <tp-file>
 # seluruh TC unit / integration yang belum PASS / WAIVED (verifier final)
-awk -F'|' '/^## Status TC/{f=1;next} /^## /{f=0} f && $2 ~ /TC-/ {gsub(/ /,"",$4); if ($4 ~ /^(unit|integration)$/ && $7 !~ /PASS|WAIVED/) print $2}' <tp-file>
+awk -F'|' '/^## Status TC/{f=1;next} /^## /{f=0} f && $2 ~ /TC-/ {gsub(/ /,"",$5); if ($5 ~ /^(unit|integration)$/ && $4 !~ /PASS|WAIVED/) print $2}' <tp-file>
 ```
 
 Header profil (aturan: [`plan-profile.md`](./plan-profile.md)):
@@ -70,24 +70,24 @@ Tanpa phase file, potong dulu section phase dari plan file: `awk '/^## Phase <X>
    - Setiap dependency phase berstatus `✔ done` atau `✅ merged`, atau ada di daftar eksekusi sebelum phase itu. Jika tidak: berhenti, laporkan.
    - Phase yang diminta lewat argumen tapi sudah `✔ done` / `✅ merged`: jangan dijalankan ulang, laporkan ke user.
    - Ukuran phase: hitung item task di section Tasks (cukup hitung, jangan baca isinya). Lebih dari 10 (lihat [`plan.md`](./plan.md#phase-size-limit)): peringatkan user, sarankan dipecah, tunggu keputusan.
-   - Test plan: header `**Test plan:**` berisi path → file harus ada. Tidak ada: berhenti, laporkan. Header `off — <alasan>` → jalan tanpa verifier. Header tidak ada sama sekali (plan lama) dan plan bersumber ADR: tanya user — generate dulu dengan `bubat-r test-plan <plan-id>`, atau jalan tanpa verifier.
+   - Test plan: header `**Test plan:**` berisi path → file harus ada. Tidak ada: berhenti, laporkan. Header tabel `## Status TC` harus `| TC | Phase | Status | Tipe | Sumber | Bukti | SHA |`; urutan lain (format lama): berhenti, karena awk akan salah baca dan verifier bisa terlewat. Tawarkan memindahkan kolom `Status` ke posisi 3. Header `off — <alasan>` → jalan tanpa verifier. Header tidak ada sama sekali (plan lama) dan plan bersumber ADR: tanya user — generate dulu dengan `bubat-r test-plan <plan-id>`, atau jalan tanpa verifier.
    - Gates on: jalankan `environment.requires` — `for: test` selalu, `for: integration` kalau daftar eksekusi memuat phase `Gate: integration`. Gagal: berhenti sebelum spawn apa pun, laporkan prasyarat mana. Jangan mematikan proses atau container untuk meloloskannya.
    - Verify `final` dan ada phase `✅ merged` sementara test plan belum `✔ pass`: peringatkan user (phase sudah di-merge sebelum verifikasi final), lanjut.
 3. Untuk setiap phase, urut sesuai dependency:
-   a. Siapkan branch (lihat [Branch](#branch)), lalu catat `PRE=$(git rev-parse HEAD)` dan, kalau gates on, `sha256sum ${BUBATR_HOME}/quality-gates.yaml`. Tandai `🚧 in progress` di tabel `Phase status`.
+   a. Siapkan branch plan (lihat [Branch](#branch)), tandai `🚧 in progress` di tabel `Phase status`, [commit dokumen](#state-plan), lalu catat `PRE=$(git rev-parse HEAD)` dan, kalau gates on, `sha256sum ${BUBATR_HOME}/quality-gates.yaml`.
    b. Spawn satu builder subagent dengan [Prompt Subagent](#prompt-subagent), `model` / `effort` builder dari header. Tunggu sampai selesai. Jika lapor `PARTIAL`: ikuti [Resume](#resume) dulu, baru lanjut ke c.
-   c. Verifikasi laporan, jangan percaya begitu saja: branch aktif = branch phase (`git branch --show-current`), commit SHA baru di branch ini (`git log --format=%H $PRE..HEAD` memuatnya), tidak ada commit yang menyentuh `${BUBATR_HOME}` (`git diff --stat $PRE..HEAD -- ${BUBATR_HOME}` kosong), `git status` bersih di luar `${BUBATR_HOME}`, tidak ada `- [ ]` tersisa di section Tasks dan Acceptance phase itu, `git worktree list` tidak bertambah, lalu [Cek Anti-Akal](#cek-anti-akal).
+   c. Verifikasi laporan, jangan percaya begitu saja: branch aktif = branch plan (`git branch --show-current`), commit SHA baru di branch ini (`git log --format=%H $PRE..HEAD` memuatnya), tidak ada commit yang mencampur kode dan `${BUBATR_HOME}` (`git log --name-only --format=%h $PRE..HEAD`; commit dokumen milik koordinator boleh ada saat [Resume](#resume), asal hanya berisi dokumen), `git status` bersih di luar `${BUBATR_HOME}`, tidak ada `- [ ]` tersisa di section Tasks dan Acceptance phase itu, `git worktree list` tidak bertambah, lalu [Cek Anti-Akal](#cek-anti-akal).
    d. Test plan on:
       - jalankan [TC cek](#tc-cek) milik phase ini;
       - Verify `phase` dan phase punya TC `unit` / `integration`: jalankan [Verifier](#verifier) untuk TC itu;
       - Verify `final`: verifier tidak dijalankan di sini, TC `unit` / `integration` tetap `⏳ pending` sampai step 5.
    e. Update status phase ke `✔ done` + SHA + tanggal di tabel `Phase status`, header `**Status:**` / `**Commit SHA:**` phase, dan tabel `Detail Plans` (jika ada). `✅ merged` hanya jika sudah benar-benar merge.
-   f. Jangan commit dokumen plan maupun test plan. Lihat [State Plan](#state-plan).
+   f. [Commit dokumen](#state-plan) hasil phase di branch plan.
 4. Ada [temuan di luar TC](#temuan-di-luar-tc): selesaikan dulu. Lalu berhenti (lihat [Kondisi Berhenti](#kondisi-berhenti)) atau lanjut ke phase berikutnya.
 5. Kalau semua phase plan sudah `✔ done` / `✅ merged`:
    - Verify `final`: jalankan [Verifier Final](#verifier-final).
    - Sapu test plan — awk "seluruh TC yang belum PASS / WAIVED" harus kosong. Kosong: `**Execution status:** ✔ pass`. Tidak kosong: `❌ fail`, laporkan TC-nya. Jangan ubah status TC sendiri.
-6. Laporkan ke user: tabel phase / status / SHA, ringkasan TC per phase (PASS / FAIL / BLOCKED / pending), temuan penting, command untuk melanjutkan, dan pengingat bahwa perubahan dokumen plan dan test plan belum di-commit (lihat [State Plan](#state-plan)). Verify `final` dan test plan belum `✔ pass`: ingatkan jangan merge phase dulu.
+6. Laporkan ke user: tabel phase / status / SHA, ringkasan TC per phase (PASS / FAIL / BLOCKED / pending), temuan penting, command untuk melanjutkan, nama branch plan beserta SHA commit dokumen terakhir tiap phase (titik merge), dan perubahan yang belum di-commit kalau ada. Verify `final` dan test plan belum `✔ pass`: ingatkan jangan merge phase dulu.
 
 Phase dianggap **selesai** (`✔ done`, memenuhi dependency phase berikutnya) jika semua task dan acceptance tercentang, gate hijau, sudah di-commit, dan TC milik phase itu `PASS` (atau `WAIVED` oleh user): semua TC kalau Verify `phase`, hanya TC `cek` kalau Verify `final`.
 
@@ -97,7 +97,8 @@ Selalu dijalankan, gates on maupun off. Hasil tidak kosong yang tidak disebut ek
 
 ```bash
 # suppression lint / type / coverage dan test yang di-skip / di-only, di baris yang ditambah
-git diff $PRE..HEAD | grep -nE '^\+.*(nolint|eslint-disable|noqa|#\[allow|rubocop:disable|shellcheck disable|@ts-ignore|@ts-expect-error|@ts-nocheck|type: *ignore|pragma: *no cover|istanbul ignore|c8 ignore|v8 ignore|t\.Skip|\.skip\(|\.only\(|\bxit\(|\bxdescribe\(|pytest\.mark\.(skip|xfail)|@Disabled|@Ignore)'
+# dokumen dikecualikan: <home> = ${BUBATR_HOME} relatif terhadap root repo
+git diff $PRE..HEAD -- . ':(exclude)<home>' | grep -nE '^\+.*(nolint|eslint-disable|noqa|#\[allow|rubocop:disable|shellcheck disable|@ts-ignore|@ts-expect-error|@ts-nocheck|type: *ignore|pragma: *no cover|istanbul ignore|c8 ignore|v8 ignore|t\.Skip|\.skip\(|\.only\(|\bxit\(|\bxdescribe\(|pytest\.mark\.(skip|xfail)|@Disabled|@Ignore)'
 # file protected berubah (daftar dari quality-gates.yaml › protected; gates off: config linter / coverage yang ada di repo)
 git diff --name-only $PRE..HEAD -- <protected...>
 # gates on: hash quality-gates.yaml sama dengan step a
@@ -106,28 +107,32 @@ sha256sum ${BUBATR_HOME}/quality-gates.yaml
 
 ## Branch
 
-Koordinator yang membuat dan pindah ke branch phase, sebelum spawn subagent. Subagent tidak membuat atau pindah branch.
+**Satu branch per plan.** Semua phase, kode maupun dokumen plan, di-commit di situ secara berurutan. Tidak ada branch per phase, jadi tidak ada rantai branch dan status tidak pernah tertinggal.
 
-- Nama dan base mengikuti `Branch strategy` di plan. Pakai `git switch` / `git switch -c` biasa.
-- Branch sudah ada (melanjutkan phase `🚧 in progress`): `git switch <branch>`, jangan buat ulang.
-- Semua dependency sudah `✅ merged` atau tanpa dependency: buat dari base.
-- Tepat satu dependency belum merge: buat dari branch phase tersebut.
-- Lebih dari satu dependency belum merge: kalau branch-branch itu satu rantai (yang satu turunan yang lain, cek `git merge-base --is-ancestor`), buat dari ujung rantai. Kalau tidak: berhenti, minta user merge dulu atau tentukan base. Jangan merge sendiri.
+Koordinator yang membuat dan pindah branch, sebelum spawn subagent. Subagent tidak membuat atau pindah branch.
+
+- Nama dan base mengikuti `Branch strategy` di plan. Belum ada: `git switch -c <branch> <base>`. Sudah ada: `git switch <branch>`, jangan buat ulang.
+- Sudah berada di branch plan: lanjut.
+- Merge ke base dilakukan user. Merge sebagian = merge sampai commit dokumen phase terakhir yang mau diambil. Rollback satu phase = `git revert` commit kodenya.
+- Plan lama dengan `Sub-branches` per phase: berhenti, tanya user. Usulkan ujung rantai yang ada dijadikan branch plan, setelah commit dokumen yang hanya ada di base dibawa ke sana. Jangan merge atau cherry-pick tanpa persetujuan.
 
 ## State Plan
 
-Dokumen plan (`${BUBATR_HOME}/STAGES/overlays/plans/`) dan test plan (`${BUBATR_HOME}/STAGES/overlays/test-plans/`) adalah state bersama semua phase; aturan di bawah berlaku untuk keduanya. Kalau di-commit per branch phase, state pecah: branch phase B yang dibuat dari base tidak melihat centang, SHA, dan `Baca dulu` milik phase A.
+State = dokumen plan (`${BUBATR_HOME}/STAGES/overlays/plans/`), test plan (`${BUBATR_HOME}/STAGES/overlays/test-plans/`), `quality-gates.yaml`, dan baris plan di `STAGES/A/00-workflow-status.md`. State di-commit **di branch plan**, bersama kodenya.
 
-- Selama `exec`, dokumen plan **tidak di-commit** di branch mana pun, oleh koordinator maupun subagent. Perubahannya tetap di working tree dan ikut terbawa saat `git switch`.
-- Commit subagent hanya berisi perubahan kode. Stage file eksplisit; jangan `git add -A` / `git add .`.
-- Selesai `exec` (atau berhenti), laporkan bahwa dokumen plan belum di-commit. User yang commit di base branch, biasanya setelah merge, dengan message `docs: update <slug> phase <X> results`.
-- Pre-flight `git status` mengabaikan `${BUBATR_HOME}`, jadi sisa perubahan plan dari run sebelumnya tidak memblok run berikutnya.
-- Kalau `git switch` menolak karena dokumen plan berbeda antar branch: berhenti, laporkan. Jangan stash atau reset.
+- Hanya koordinator yang commit state. Commit subagent hanya berisi kode; commit state hanya berisi state. Terpisah, supaya `git revert` kode tidak ikut membatalkan catatan.
+- Stage file eksplisit (path di atas, hanya milik plan ini). Jangan `git add -A` / `git add .`.
+- Kapan: saat phase ditandai `🚧 in progress` (termasuk dokumen hasil `plan` yang belum di-commit), setelah phase `✔ done`, dan setiap kali berhenti. Verifier mengubah test plan tanpa commit; koordinator yang commit.
+- Message: `docs(<slug>): phase <X> — <mulai | selesai | berhenti: alasan singkat>`. Ikuti konvensi commit repo dengan isi yang sama.
+- Tidak ada yang berubah: tidak perlu commit kosong.
+- `${BUBATR_HOME}` di luar repo atau di-`.gitignore`: lewati commit state, katakan di laporan.
+- Pre-flight `git status` tetap mengabaikan `${BUBATR_HOME}`. Perubahan di sana yang bukan milik plan ini dibiarkan.
+- Kalau `git switch` menolak karena ada perubahan lokal: berhenti, laporkan. Jangan stash atau reset.
 
 ## Prompt Subagent
 
 Isi placeholder, kirim apa adanya. `<commit message>` = `refactor(<slug>): phase <X> — <judul phase>`, `<slug>` dari `Branch strategy`.
-Commit dokumen plan (oleh user, setelah exec) memakai `docs: update <slug> phase <X> results` — lihat [State Plan](#state-plan).
+Commit dokumen oleh koordinator, bukan subagent — lihat [State Plan](#state-plan).
 
 ```text
 Kerjakan Phase <X> dari plan <path plan>. File phase: <path phase file atau section>.
@@ -174,7 +179,7 @@ Aturan:
   Format, satu kalimat, di header phase tujuan setelah `**Depends on:**`:
   `**Baca dulu:** Phase <X> › <Findings|Notes> — <inti temuan dan dampaknya ke phase ini>.`
 - Commit hasil phase: perubahan kode saja, stage file eksplisit. Jangan commit file di ${BUBATR_HOME}
-  (dokumen plan dibiarkan ter-ubah di working tree). Jangan push, merge, atau deploy.
+  (koordinator yang commit dokumen). Jangan push, merge, atau deploy.
 - Message commit: `<commit message>`. Kalau repo punya konvensi commit sendiri, ikuti itu
   dengan isi yang sama. Boleh lebih dari satu commit; laporkan SHA terakhir.
 - Kalau mentok, butuh keputusan, atau butuh aksi manusia: berhenti, tulis di Findings, laporkan.
@@ -228,7 +233,7 @@ Dipakai dua cara:
 
 ### Verifier Final
 
-Hanya untuk Verify `final`, setelah semua phase `✔ done` / `✅ merged`. Branch aktif = branch phase terakhir (ujung rantai); tidak ada branch baru.
+Hanya untuk Verify `final`, setelah semua phase `✔ done` / `✅ merged`. Branch aktif = branch plan; tidak ada branch baru.
 
 1. Ambil seluruh TC `unit` / `integration` yang belum PASS / WAIVED (awk di [Protocol Koordinator](#protocol-koordinator)).
 2. Bagi jadi batch maksimal 10 TC, urut huruf phase. Satu verifier per batch, berurutan, dengan `PRE` = base SHA plan (`**Baseline SHA:**` di `## Quality gates`, atau commit sebelum Phase A) dan `Phase` = `final`.
@@ -256,7 +261,7 @@ Aturan:
   worktree), rusak kode yang diuji termasuk wiring-nya, pastikan test gagal.
 - Jangan melapor selagi masih ada proses atau background task milikmu. Laporkan tepat sekali.
 - Baca: section `### TC-xx` yang disebut, `### Executed changes` phase terkait, dan
-  `git diff <PRE>..<POST>`. Kode lain boleh dibaca seperlunya untuk memahami test.
+  `git diff <PRE>..<POST> -- . ':(exclude)<${BUBATR_HOME} relatif>'`. Kode lain boleh dibaca seperlunya untuk memahami test.
 - Untuk tiap TC:
   1. Temukan bukti: test di `Bukti (rencana)` atau nama pengganti di Executed changes.
   2. Baca test-nya. Assertion harus memeriksa Expected TC (nilai, error, side effect),
@@ -323,7 +328,7 @@ Jangan `git reset`, `git checkout --`, atau `git stash` untuk membersihkan sisa 
 
 Subagent yang berhenti dengan `PARTIAL` (task tersisa, tanpa error atau keputusan tertunda) boleh dilanjutkan dengan **satu** subagent baru memakai prompt yang sama. Ceklis yang sudah tercentang jadi titik lanjut. Jika masih `PARTIAL`: berhenti, sarankan phase dipecah.
 
-Menjalankan ulang `bubat-r exec <plan-id>` melanjutkan dari phase belum selesai pertama. Phase `🚧 in progress` yang Tasks + Acceptance-nya sudah tercentang semua dan punya commit di branch phase (berhenti karena verifier): jangan spawn builder, langsung ke step 3c lalu [Verifier](#verifier) dengan `PRE` = commit sebelum commit pertama phase itu.
+Menjalankan ulang `bubat-r exec <plan-id>` melanjutkan dari phase belum selesai pertama. Phase `🚧 in progress` yang Tasks + Acceptance-nya sudah tercentang semua dan punya commit kode di branch plan (berhenti karena verifier): jangan spawn builder, langsung ke step 3c lalu [Verifier](#verifier) dengan `PRE` = commit sebelum commit pertama phase itu.
 
 ## Rule
 

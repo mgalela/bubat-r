@@ -164,12 +164,12 @@ Jawaban akhir: isi dua section itu saja, lalu satu baris ringkasan jumlah TC per
 
 ## Status TC
 
-| TC | Phase | Tipe | Sumber | Bukti | Status | SHA |
+| TC | Phase | Status | Tipe | Sumber | Bukti | SHA |
 |---|---|---|---|---|---|---|
-| TC-01 | B | unit | Keputusan #1 | `TestLedger_PostEntry` | ⏳ pending | — |
-| TC-02 | B | unit | Risk: saldo negatif | `TestLedger_RejectNegative` | ⏳ pending | — |
-| TC-03 | C | cek | Inventory: `legacyPost()` | `grep -rn 'legacyPost' .` kosong | ⏳ pending | — |
-| TC-04 | F | integration | Risk: koneksi DWH putus | `TestDWH_Reconnect` | ⏳ pending | — |
+| TC-01 | B | ⏳ pending | unit | Keputusan #1 | `TestLedger_PostEntry` | — |
+| TC-02 | B | ⏳ pending | unit | Risk: saldo negatif | `TestLedger_RejectNegative` | — |
+| TC-03 | C | ⏳ pending | cek | Inventory: `legacyPost()` | `grep -rn 'legacyPost' .` kosong | — |
+| TC-04 | F | ⏳ pending | integration | Risk: koneksi DWH putus | `TestDWH_Reconnect` | — |
 
 ## Test Cases
 
@@ -206,7 +206,7 @@ Jawaban akhir: isi dua section itu saja, lalu satu baris ringkasan jumlah TC per
 |---|---|---|---|---|
 ```
 
-- Kolom `Phase` di `## Status TC` hanya huruf phase. Kolom `Status`: `⏳ pending`, `PASS`, `FAIL`, `BLOCKED`, `WAIVED`.
+- Urutan kolom `## Status TC` tetap: `exec` membacanya berdasarkan posisi (`Status` kolom ke-3). Kolom `Phase` hanya huruf phase. Kolom `Status`: `⏳ pending`, `PASS`, `FAIL`, `BLOCKED`, `WAIVED`.
 - Status `PASS` / `FAIL` / `BLOCKED` hanya diisi verifier (lihat [`exec.md` › Verifier](./exec.md#verifier)), kecuali TC `cek` yang diisi koordinator (lihat [`exec.md` › TC cek](./exec.md#tc-cek)). `WAIVED` hanya atas keputusan user, alasannya ditulis di Deviation Log.
 - `**Execution status:**`: `⏳ pending` → `🚧 in progress` (TC pertama diverifikasi) → `✔ pass` (semua `PASS` / `WAIVED`) atau `❌ fail`. Diisi koordinator `exec`.
 
