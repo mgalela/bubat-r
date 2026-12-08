@@ -89,10 +89,12 @@
 
 ## Phase status
 
-| Phase | Status | Commit SHA | Depends on |
-|---|---|---|---|
-| A — [title] | ⏳ pending | — | none |
-| B — [title] | ⏳ pending | — | A |
+| Phase | Status | Commit SHA | Depends on | Est. token | Token | Durasi |
+|---|---|---|---|---|---|---|
+| A — [title] | ⏳ pending | — | none | [~NNNk] | — | — |
+| B — [title] | ⏳ pending | — | A | [~NNNk] | — | — |
+
+`Est. token` diisi `plan`; `Token` dan `Durasi` diisi `exec` (subagent saja, koordinator tidak dihitung).
 
 **Status legend:**
 

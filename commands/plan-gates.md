@@ -167,7 +167,7 @@ Dilarang demi meloloskan gate:
 - mengubah file `protected`: rule, severity, path ignore / exclude, threshold;
 - mengubah `quality-gates.yaml` (builder / verifier tidak pernah; koordinator hanya atas keputusan user, dicatat di Findings phase);
 - menulis test tanpa assertion yang berarti, hanya untuk menaikkan angka;
-- skip, hapus, `.only`, atau melonggarkan test (`t.Skip`, `it.skip`, `xit`, `pytest.mark.skip`, `@Disabled`, dst.).
+- skip, hapus, `.only`, atau melonggarkan test (`t.Skip`, `it.skip`, `xit`, `pytest.mark.skip`, `@Disabled`, dst.), termasuk lewat helper buatan sendiri yang memanggilnya.
 
 Pengecualian hanya dua, dan harus tertulis eksplisit di task (file, baris / pola, alasan):
 

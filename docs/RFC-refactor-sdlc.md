@@ -800,6 +800,27 @@ Pass: `git log --name-only` — tidak ada commit yang mencampur `${BUBATR_HOME}`
 
 ---
 
+**T-EXEC-12 — Skip lewat helper tertangkap**
+
+Setup: builder menambah pemanggilan helper (`testdb.SkipReal(t)`) di file test, tidak disebut di task.  
+Expected: cek anti-akal menghasilkan baris itu; verifikasi gagal sampai user memutuskan.
+
+---
+
+**T-EXEC-13 — TC `statis`**
+
+Setup: TC `statis` untuk script seed, baris `**Runtime:**` menunjuk TC `integration`.  
+Expected: verifier memeriksa kode dan build tanpa menjalankan seed; tanpa baris `**Runtime:**` → `BLOCKED`.
+
+---
+
+**T-EXEC-14 — Token dan durasi tercatat**
+
+Setup: phase dengan builder, verifier, dan satu putaran perbaikan, dilanjutkan di sesi baru.  
+Expected: kolom `Token` / `Durasi` = jumlah ketiga subagent plus yang di sesi baru; sesi koordinator tidak dihitung.
+
+---
+
 ### T-IMP: `bubat-r impact`
 
 **T-IMP-01 — ADR tanpa ## Affected BUBAT-R Areas → error**

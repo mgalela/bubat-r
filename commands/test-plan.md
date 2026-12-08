@@ -66,7 +66,7 @@ Profil dari header plan `**Profil:**` (aturan: [`plan-profile.md`](./plan-profil
 
 - **P2:** hanya sumber Inventory (ekuivalensi + `cek`) dan Risk callout. Keputusan, Konsekuensi, contract tepi, dan non-goals tidak wajib.
 - **P3 / P4:** semua sumber di tabel di atas.
-- Batas TC `unit` / `integration` per phase kerja: P2 = 3, P3 = 5, P4 = 5. TC `cek` tidak dihitung. Terlampaui → prioritas Risk callout, lalu kasus negatif; sisanya ke `## Di luar cakupan` dengan alasan `batas profil <Px>`.
+- Batas TC `unit` / `integration` / `statis` per phase kerja: P2 = 3, P3 = 5, P4 = 5. TC `cek` tidak dihitung. Terlampaui → prioritas Risk callout, lalu kasus negatif; sisanya ke `## Di luar cakupan` dengan alasan `batas profil <Px>`.
 - Plan lama tanpa baris `**Profil:**`: perlakukan sebagai P3.
 
 ### Tipe TC
@@ -75,7 +75,15 @@ Profil dari header plan `**Profil:**` (aturan: [`plan-profile.md`](./plan-profil
 |---|---|---|
 | `unit` | test otomatis di suite biasa | default |
 | `integration` | test di suite integration, dijalankan dengan `up` / `down` dari `quality-gates.yaml` | perilaku yang hanya nyata terhadap service sungguhan. Hanya kalau gates on; selalu dipetakan ke phase `Gate: integration` |
+| `statis` | verifier membaca kode dan menjalankan build / type-check / validasi config; tidak menjalankan perilakunya | artefak yang perilakunya baru bisa dibuktikan di `Gate: integration`: script e2e, seed, fixture, config yang hanya dibaca deployment |
 | `cek` | command non-test (grep, `go list`, query skema) dengan output yang ditentukan | struktur, bukan perilaku (mis. symbol lama hilang, dependency tidak lagi diimport) |
+
+TC `statis` wajib punya baris `**Runtime:**` yang menyebut TC `integration` atau phase `Gate:` tempat perilakunya dibuktikan nanti; Expected hanya memuat yang bisa dinilai tanpa menjalankannya. Perilaku yang bisa dijadikan test di suite biasa bukan `statis`.
+
+```markdown
+**Tipe:** statis
+**Runtime:** TC-04 (phase F — Gate: integration)
+```
 
 TC `cek` dijalankan koordinator `exec` secara mekanis, tanpa subagent. Karena itu wajib punya dua baris persis ini:
 
@@ -88,7 +96,7 @@ Command `cek` harus bisa gagal. Path yang disebut harus memang tempat hal itu be
 
 `**Expect:**` hanya salah satu dari: `empty` (stdout kosong), `exit 0`, `exit <n>`, `contains \`<teks>\``. Command harus read-only, tidak menulis file, dan tidak menyalakan container. Yang tidak bisa memenuhi ini bukan `cek`; jadikan `unit`.
 
-Gates off: tanpa tipe `integration`. Skenario yang butuh deployment masuk `## Di luar cakupan`.
+Gates off: tanpa tipe `integration`. Skenario yang butuh deployment masuk `## Di luar cakupan`; TC `statis` tetap boleh, dengan `**Runtime:** tidak dibuktikan — gates off`.
 
 ### Pemetaan ke Phase
 
@@ -115,6 +123,7 @@ Gates off: tanpa tipe `integration`. Skenario yang butuh deployment masuk `## Di
    - Tiap phase **kerja** yang punya TC `unit`: tambah task penulisan test, satu task per file test (boleh mencakup beberapa TC): `- [ ] tulis test \`<TestName>\` di \`<path_test>\` — bukti TC-03, TC-04 — gate: \`<test cmd> -run <TestName>\` pass`. `<test cmd>` harus lengkap bisa dijalankan, termasuk env sesuai `environment.constraints`. Builder boleh memakai nama lain asal disebut di Executed changes.
    - Phase `Gate: integration`: tambah task skenario untuk tiap TC `integration`.
    - TC `cek`: tidak perlu task; koordinator `exec` menjalankan command-nya.
+   - TC `statis`: tidak perlu task test; pastikan phase `Gate: integration` punya task yang menjalankan hal di `**Runtime:**`.
 6. Task tambahan tunduk pada [Phase Size Limit](./plan.md#phase-size-limit).
    - Dari `bubat-r plan`: split phase dijalankan sesudah step ini, jadi aman. Setelah huruf phase diurutkan ulang, kolom `Phase` dan header TC di test plan **wajib** ikut diganti.
    - Manual: phase yang jadi lebih dari 10 task → jangan pecah sendiri, laporkan ke user dan sarankan dipecah.
@@ -144,6 +153,7 @@ Aturan:
   dengan alasan konkret.
 - Gates <on|off>. Off: tanpa tipe integration.
 - Profil <P2|P3|P4>: lingkup dan batas TC per phase sesuai "Lingkup per Profil".
+- Tipe statis hanya untuk yang tidak bisa dijalankan sebelum Gate: integration, wajib baris **Runtime:**.
 - TC tipe cek wajib punya baris **Command:** dan **Expect:** sesuai format di file command itu,
   dan path di Command sudah kamu periksa keberadaannya.
 - Petakan tiap TC ke satu phase sesuai aturan Pemetaan ke Phase.

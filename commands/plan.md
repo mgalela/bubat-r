@@ -114,6 +114,29 @@ Plan dan test plan dibuat berpasangan, tetapi ditulis oleh pihak berbeda:
 - Status TC tidak ditulis di plan. Status ada di test plan dan diisi verifier saat `exec`.
 - Lingkup TC, batas TC per phase, mode verify, dan effort mengikuti [profil](./plan-profile.md#efek-profil).
 
+## Estimasi Token
+
+Tabel `Phase status` selalu punya tujuh kolom, urutannya tetap:
+
+```markdown
+| Phase | Status | Commit SHA | Depends on | Est. token | Token | Durasi |
+|---|---|---|---|---|---|---|
+| A — <judul> | ⏳ pending | — | none | ~205k | — | — |
+```
+
+Isi `Est. token` **terakhir**, setelah test plan ditulis dan phase dipecah (jumlah task dan TC sudah final):
+
+```text
+builder  = 30k + 25k × jumlah task
+verifier = 50k + 15k × jumlah TC unit / integration / statis    (0 kalau tidak ada TC itu)
+Est      = builder + verifier        dibulatkan ke 5k, ditulis ~NNNk
+```
+
+- Verify `final`: per phase hanya `builder`; tulis perkiraan verifier final di bawah tabel. Verify `off`: hanya `builder`.
+- Kasar: dikalibrasi dari satu project, satu putaran, tanpa sesi koordinator. Phase yang butuh putaran perbaikan / temuan pernah memakai 2–4× estimasi. Tulis satu baris itu di bawah tabel.
+- `Token` dan `Durasi` ditulis `—`; diisi [`exec`](./exec.md#pemakaian).
+- Laporkan total estimasi di jawaban akhir `plan`.
+
 ## Auto Detail
 
 Auto detail berlaku kalau plan punya sumber ADR (termasuk ADR + `--issues`). Plan issue-only selalu satu file dengan placeholder di bawah, berapa pun jumlah phase-nya.

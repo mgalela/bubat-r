@@ -51,10 +51,10 @@ awk -F'|' -v p=<X> '/^## Status TC/{f=1;next} /^## /{f=0} f {gsub(/ /,"",$3); if
 awk -F'|' -v p=<X> '/^## Status TC/{f=1;next} /^## /{f=0} f {gsub(/ /,"",$3); if ($3==p && $4 !~ /PASS|WAIVED/) print $2 $4}' <tp-file>
 # seluruh TC yang belum PASS / WAIVED
 awk -F'|' '/^## Status TC/{f=1;next} /^## /{f=0} f && $2 ~ /TC-/ && $4 !~ /PASS|WAIVED/ {print $2 $3 $4}' <tp-file>
-# TC milik phase <X> per tipe (t=cek, atau t=unit|integration untuk verifier), yang belum PASS / WAIVED
+# TC milik phase <X> per tipe (t=cek, atau t=unit|integration|statis untuk verifier), yang belum PASS / WAIVED
 awk -F'|' -v p=<X> -v t='<tipe-regex>' '/^## Status TC/{f=1;next} /^## /{f=0} f {gsub(/ /,"",$3); gsub(/ /,"",$5); if ($3==p && $5 ~ "^(" t ")$" && $4 !~ /PASS|WAIVED/) print $2}' <tp-file>
-# seluruh TC unit / integration yang belum PASS / WAIVED (verifier final)
-awk -F'|' '/^## Status TC/{f=1;next} /^## /{f=0} f && $2 ~ /TC-/ {gsub(/ /,"",$5); if ($5 ~ /^(unit|integration)$/ && $4 !~ /PASS|WAIVED/) print $2}' <tp-file>
+# seluruh TC unit / integration / statis yang belum PASS / WAIVED (verifier final)
+awk -F'|' '/^## Status TC/{f=1;next} /^## /{f=0} f && $2 ~ /TC-/ {gsub(/ /,"",$5); if ($5 ~ /^(unit|integration|statis)$/ && $4 !~ /PASS|WAIVED/) print $2}' <tp-file>
 ```
 
 Header profil (aturan: [`plan-profile.md`](./plan-profile.md)):
@@ -79,26 +79,28 @@ Tanpa phase file, potong dulu section phase dari plan file: `awk '/^## Phase <X>
    c. Verifikasi laporan, jangan percaya begitu saja: branch aktif = branch plan (`git branch --show-current`), commit SHA baru di branch ini (`git log --format=%H $PRE..HEAD` memuatnya), tidak ada commit yang mencampur kode dan `${BUBATR_HOME}` (`git log --name-only --format=%h $PRE..HEAD`; commit dokumen milik koordinator boleh ada saat [Resume](#resume), asal hanya berisi dokumen), `git status` bersih di luar `${BUBATR_HOME}`, tidak ada `- [ ]` tersisa di section Tasks dan Acceptance phase itu, `git worktree list` tidak bertambah, lalu [Cek Anti-Akal](#cek-anti-akal).
    d. Test plan on:
       - jalankan [TC cek](#tc-cek) milik phase ini;
-      - Verify `phase` dan phase punya TC `unit` / `integration`: jalankan [Verifier](#verifier) untuk TC itu;
-      - Verify `final`: verifier tidak dijalankan di sini, TC `unit` / `integration` tetap `⏳ pending` sampai step 5.
+      - Verify `phase` dan phase punya TC `unit` / `integration` / `statis`: jalankan [Verifier](#verifier) untuk TC itu;
+      - Verify `final`: verifier tidak dijalankan di sini, TC `unit` / `integration` / `statis` tetap `⏳ pending` sampai step 5.
    e. Update status phase ke `✔ done` + SHA + tanggal di tabel `Phase status`, header `**Status:**` / `**Commit SHA:**` phase, dan tabel `Detail Plans` (jika ada). `✅ merged` hanya jika sudah benar-benar merge.
    f. [Commit dokumen](#state-plan) hasil phase di branch plan.
 4. Ada [temuan di luar TC](#temuan-di-luar-tc): selesaikan dulu. Lalu berhenti (lihat [Kondisi Berhenti](#kondisi-berhenti)) atau lanjut ke phase berikutnya.
 5. Kalau semua phase plan sudah `✔ done` / `✅ merged`:
    - Verify `final`: jalankan [Verifier Final](#verifier-final).
    - Sapu test plan — awk "seluruh TC yang belum PASS / WAIVED" harus kosong. Kosong: `**Execution status:** ✔ pass`. Tidak kosong: `❌ fail`, laporkan TC-nya. Jangan ubah status TC sendiri.
-6. Laporkan ke user: tabel phase / status / SHA, ringkasan TC per phase (PASS / FAIL / BLOCKED / pending), temuan penting, command untuk melanjutkan, nama branch plan beserta SHA commit dokumen terakhir tiap phase (titik merge), dan perubahan yang belum di-commit kalau ada. Verify `final` dan test plan belum `✔ pass`: ingatkan jangan merge phase dulu.
+6. Laporkan ke user: tabel phase / status / SHA / token vs estimasi / durasi, ringkasan TC per phase (PASS / FAIL / BLOCKED / pending), temuan penting, command untuk melanjutkan, nama branch plan beserta SHA commit dokumen terakhir tiap phase (titik merge), dan perubahan yang belum di-commit kalau ada. Verify `final` dan test plan belum `✔ pass`: ingatkan jangan merge phase dulu.
 
 Phase dianggap **selesai** (`✔ done`, memenuhi dependency phase berikutnya) jika semua task dan acceptance tercentang, gate hijau, sudah di-commit, dan TC milik phase itu `PASS` (atau `WAIVED` oleh user): semua TC kalau Verify `phase`, hanya TC `cek` kalau Verify `final`.
 
 ### Cek Anti-Akal
 
-Selalu dijalankan, gates on maupun off. Hasil tidak kosong yang tidak disebut eksplisit di task (lihat pengecualian [`plan-gates.md` › Anti-Akal](./plan-gates.md#anti-akal)) = verifikasi gagal.
+Selalu dijalankan, gates on maupun off. Hasil tidak kosong yang tidak disebut eksplisit di task (lihat pengecualian [`plan-gates.md` › Anti-Akal](./plan-gates.md#anti-akal)) = verifikasi gagal. Hasil cek helper yang namanya tidak jelas (mis. `skipSpaces(`): baca definisinya saja; kalau tidak memanggil skip milik framework test, bukan temuan. Skip yang sah (mis. test hanya bisa jalan di database nyata) tetap butuh persetujuan user, dicatat di Findings phase.
 
 ```bash
 # suppression lint / type / coverage dan test yang di-skip / di-only, di baris yang ditambah
 # dokumen dikecualikan: <home> = ${BUBATR_HOME} relatif terhadap root repo
 git diff $PRE..HEAD -- . ':(exclude)<home>' | grep -nE '^\+.*(nolint|eslint-disable|noqa|#\[allow|rubocop:disable|shellcheck disable|@ts-ignore|@ts-expect-error|@ts-nocheck|type: *ignore|pragma: *no cover|istanbul ignore|c8 ignore|v8 ignore|t\.Skip|\.skip\(|\.only\(|\bxit\(|\bxdescribe\(|pytest\.mark\.(skip|xfail)|@Disabled|@Ignore)'
+# skip lewat helper (mis. testdb.SkipReal, skipIfNoDB), hanya di file test
+git diff $PRE..HEAD -- ':(glob)**/*_test.*' ':(glob)**/*.test.*' ':(glob)**/*.spec.*' ':(glob)**/test_*.py' ':(glob)**/tests/**' ':(exclude)<home>' | grep -nE '^\+.*\b[A-Za-z_]*[Ss]kip[A-Za-z_]*\(' | grep -vE ':\+[[:space:]]*(func|def|(async )?function) '
 # file protected berubah (daftar dari quality-gates.yaml › protected; gates off: config linter / coverage yang ada di repo)
 git diff --name-only $PRE..HEAD -- <protected...>
 # gates on: hash quality-gates.yaml sama dengan step a
@@ -129,6 +131,18 @@ State = dokumen plan (`${BUBATR_HOME}/STAGES/overlays/plans/`), test plan (`${BU
 - Pre-flight `git status` tetap mengabaikan `${BUBATR_HOME}`. Perubahan di sana yang bukan milik plan ini dibiarkan.
 - Kalau `git switch` menolak karena ada perubahan lokal: berhenti, laporkan. Jangan stash atau reset.
 
+## Pemakaian
+
+Kolom `Token` dan `Durasi` di tabel `Phase status` diisi koordinator dari laporan pemakaian subagent.
+
+- Dijumlah dari **semua** subagent phase itu: builder, resume, verifier, putaran perbaikan, putaran temuan. Lintas sesi ditambahkan ke angka yang sudah ada.
+- Satu subagent yang melapor lebih dari sekali: pakai angka terakhirnya, jangan dijumlah.
+- `Token` ditulis `NNNk`. `Durasi` = jumlah durasi subagent (bukan waktu tunggu user), `NNm` atau `Nj NNm`.
+- Tulis setiap kali [commit dokumen](#state-plan) sesudah subagent selesai, termasuk saat berhenti, supaya tidak hilang bersama sesi.
+- Host tidak melaporkan pemakaian: `—`. Jangan mengarang atau memperkirakan.
+- Verifier final: tidak dibagi per phase; tulis satu baris `Verifier final: <token>, <durasi>` di bawah tabel.
+- Plan lama tanpa kolom ini: tambahkan `Est. token | Token | Durasi` di ujung kanan, baris lama diisi `—`.
+
 ## Prompt Subagent
 
 Isi placeholder, kirim apa adanya. `<commit message>` = `refactor(<slug>): phase <X> — <judul phase>`, `<slug>` dari `Branch strategy`.
@@ -146,7 +160,8 @@ Aturan:
 - Sebelum mulai, baca: file phase, Goal, non-goals, Quality gates, dan Risk callouts di plan.
 - Dilarang demi meloloskan gate: menambah suppression lint / type / coverage, mengubah file
   `protected` atau `quality-gates.yaml`, menulis test tanpa assertion berarti, skip / only /
-  hapus test. Pengecualian hanya yang tertulis eksplisit di task. Koordinator memeriksa diff.
+  hapus test, termasuk skip lewat helper. Pengecualian hanya yang tertulis eksplisit di task.
+  Koordinator memeriksa diff. Test yang terpaksa skip di mode tertentu: sebut di Findings.
 - Command gate tidak boleh meninggalkan file di working tree (profile coverage, report).
 - Integration test (hanya kalau gates on): pakai command `up` / `down` dari `quality-gates.yaml`
   apa adanya (rebuild dari kode ini, down tanpa -v, down tetap dijalankan walau test gagal).
@@ -210,11 +225,11 @@ awk '/^### TC-<n>:/{f=1;next} /^##/{f=0} f && /^\*\*(Command|Expect):\*\*/' <tp-
 
 ## Verifier
 
-Builder tidak membuktikan pekerjaannya sendiri. Verifier adalah subagent dengan context baru (tanpa worktree, berurutan) yang membuktikan TC `unit` / `integration` terhadap kode di `HEAD`. Verifier tidak mengubah kode dan tidak commit. `model` / `effort` verifier dari header plan.
+Builder tidak membuktikan pekerjaannya sendiri. Verifier adalah subagent dengan context baru (tanpa worktree, berurutan) yang membuktikan TC `unit` / `integration` / `statis` terhadap kode di `HEAD`. Verifier tidak mengubah kode dan tidak commit. `model` / `effort` verifier dari header plan.
 
 Dipakai dua cara:
 
-- Verify `phase`: setelah step 3c dan TC cek lulus, untuk TC `unit` / `integration` milik phase itu.
+- Verify `phase`: setelah step 3c dan TC cek lulus, untuk TC `unit` / `integration` / `statis` milik phase itu.
 - Verify `final`: sekali setelah semua phase selesai, lihat [Verifier Final](#verifier-final).
 
 1. Catat `POST=$(git rev-parse HEAD)`. Spawn verifier dengan [Prompt Verifier](#prompt-verifier).
@@ -235,7 +250,7 @@ Dipakai dua cara:
 
 Hanya untuk Verify `final`, setelah semua phase `✔ done` / `✅ merged`. Branch aktif = branch plan; tidak ada branch baru.
 
-1. Ambil seluruh TC `unit` / `integration` yang belum PASS / WAIVED (awk di [Protocol Koordinator](#protocol-koordinator)).
+1. Ambil seluruh TC `unit` / `integration` / `statis` yang belum PASS / WAIVED (awk di [Protocol Koordinator](#protocol-koordinator)).
 2. Bagi jadi batch maksimal 10 TC, urut huruf phase. Satu verifier per batch, berurutan, dengan `PRE` = base SHA plan (`**Baseline SHA:**` di `## Quality gates`, atau commit sebelum Phase A) dan `Phase` = `final`.
 3. Ada `FAIL`: satu putaran perbaikan dengan builder baru di branch aktif: [Prompt Subagent](#prompt-subagent) untuk phase terakhir, ditambah `Putaran perbaikan final. TC gagal: <TC-ID>. Baca section TC itu dan Deviation Log di <path TP>, perbaiki kode / test di phase mana pun asalnya, commit dengan message refactor(<slug>): fix <TC-ID>.` Lalu cek step 3c (`PRE` = HEAD sebelum perbaikan, tanpa cek checkbox), TC cek semua phase, dan verifier ulang untuk TC yang tadi gagal. Masih `FAIL` → berhenti.
 4. Lanjut ke sapu test plan (Protocol step 5).
@@ -272,6 +287,10 @@ Aturan:
      <Px>. Kalau menjalankan: aturan Integration di <path absolut plan-gates.md> (deployment
      khusus, rebuild, down tanpa -v, down tetap jalan walau gagal, dilarang mock).
      0 test jalan atau ter-skip = FAIL.
+     Tipe statis (tanpa test; step 1-3 diganti): periksa Expected dari kodenya sendiri, bukan
+     dari laporan builder, termasuk pemakai lain yang mungkin terlewat; jalankan build /
+     type-check di Pass criteria. DILARANG menjalankan perilakunya. Baris **Runtime:** hilang
+     atau menunjuk yang tidak ada = BLOCKED.
   4. Isi test plan: centang Pass criteria yang terpenuhi; di `## Status TC` isi Bukti
      (nama aktual), Status (PASS / FAIL / BLOCKED), SHA = <POST>.
   5. Status selain PASS, atau bukti beda dari rencana: tambah baris Deviation Log
@@ -297,14 +316,15 @@ TC `PASS` tidak berarti phase tanpa celah. Temuan `Di luar TC` dari verifier, at
 2. jadikan issue — tulis di `Di luar cakupan` test plan dengan alasan dan tujuan tindak lanjut;
 3. abaikan — catat di Deviation Log dengan alasan.
 
-Koordinator tidak memilih sendiri, tetapi wajib menandai satu rekomendasi:
+Koordinator tidak memilih sendiri, tetapi wajib menandai satu rekomendasi. Baca tabel dari atas; baris **pertama** yang cocok yang berlaku:
 
-| Temuan | Rekomendasi |
-|---|---|
-| `phase` + `cacat` | perbaiki sekarang |
-| `lama` (sudah ada di base) | issue; kerjakan terpisah dari base supaya bisa dirilis tanpa menunggu plan ini |
-| `celah-test`, atau `terbaca` saja | issue |
-| menyentuh non-goal plan | issue; "perbaiki sekarang" berarti mengubah non-goal, sebutkan itu di pilihannya |
+| # | Temuan | Rekomendasi |
+|---|---|---|
+| 1 | menyentuh non-goal plan | issue; "perbaiki sekarang" berarti mengubah non-goal, sebutkan itu di pilihannya |
+| 2 | `lama` (sudah ada di base) | issue; kerjakan terpisah dari base supaya bisa dirilis tanpa menunggu plan ini |
+| 3 | `celah-test` | issue |
+| 4 | `terbaca` | issue, dengan phase pending tujuan. Tidak ada phase yang bisa menampungnya dan temuannya `cacat`: perbaiki sekarang |
+| 5 | sisanya (`phase` + `cacat` + `diuji`) | perbaiki sekarang |
 
 Temuan keamanan atau kehilangan data, apa pun rekomendasinya, disampaikan jelas di teks biasa sebelum bertanya.
 
@@ -328,7 +348,7 @@ Semua temuan yang dipilih "perbaiki sekarang" dikerjakan dalam putaran yang sama
    ```
 
    Commit message: `refactor(<slug>): phase <X> — temuan <TC-ID, ...>`. Temuan `lama` yang layak dibawa ke base: minta commit tersendiri.
-5. Step 3c, [TC cek](#tc-cek) semua TC `cek` phase ini, lalu [Verifier](#verifier) untuk **semua** TC `unit` / `integration` phase ini. Verify `final`: verifier tetap menunggu akhir.
+5. Step 3c, [TC cek](#tc-cek) semua TC `cek` phase ini, lalu [Verifier](#verifier) untuk **semua** TC `unit` / `integration` / `statis` phase ini. Verify `final`: verifier tetap menunggu akhir.
 6. `FAIL` mengikuti aturan perbaikan di [Verifier](#verifier). Lulus: tandai phase `✔ done` lagi.
 
 TC phase **sebelumnya** tidak diverifikasi ulang; yang menjaganya test suite di Acceptance. Kalau diff putaran mengubah kode milik phase sebelumnya, sebut di laporan akhir.

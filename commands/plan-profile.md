@@ -65,7 +65,7 @@ Lanjut → profil P2. Jangan matikan apa pun tanpa jawaban user.
 | | P2 Struktural | P3 Standar | P4 Kritis |
 |---|---|---|---|
 | Lingkup TC | Inventory (ekuivalensi + `cek`) dan Risk callout | penuh ([Derivasi TC](./test-plan.md#derivasi-tc)) | penuh |
-| Batas TC tipe `unit` / `integration` per phase kerja | 3 | 5 | 5 |
+| Batas TC tipe `unit` / `integration` / `statis` per phase kerja | 3 | 5 | 5 |
 | Verify | `final` | `final` kalau ≤ 3 phase kerja, selain itu `phase` | `phase` |
 | Effort penulis TC | medium | high | high |
 | Effort builder | medium | medium | medium |
@@ -81,8 +81,8 @@ Lanjut → profil P2. Jangan matikan apa pun tanpa jawaban user.
 
 | Mode | Arti |
 |---|---|
-| `phase` | verifier subagent setelah setiap phase yang punya TC `unit` / `integration`. Phase baru `✔ done` kalau TC-nya `PASS` |
-| `final` | builder jalan tanpa verifier per phase (TC `cek` tetap dicek koordinator per phase). Setelah phase terakhir selesai, verifier memeriksa semua TC `unit` / `integration` sekaligus. Phase jangan di-merge sebelum test plan `✔ pass` |
+| `phase` | verifier subagent setelah setiap phase yang punya TC `unit` / `integration` / `statis`. Phase baru `✔ done` kalau TC-nya `PASS` |
+| `final` | builder jalan tanpa verifier per phase (TC `cek` tetap dicek koordinator per phase). Setelah phase terakhir selesai, verifier memeriksa semua TC `unit` / `integration` / `statis` sekaligus. Phase jangan di-merge sebelum test plan `✔ pass` |
 | `off` | test plan off. Tanpa verifier |
 
 `final` lebih murah (satu verifier, bukan satu per phase), tapi cacat di phase awal baru ketahuan di akhir. Builder tetap membaca TC sejak awal, jadi test yang ditulis sudah terarah.
