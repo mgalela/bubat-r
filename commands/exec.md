@@ -75,7 +75,7 @@ Tanpa phase file, potong dulu section phase dari plan file: `awk '/^## Phase <X>
    - Verify `final` dan ada phase `✅ merged` sementara test plan belum `✔ pass`: peringatkan user (phase sudah di-merge sebelum verifikasi final), lanjut.
 3. Untuk setiap phase, urut sesuai dependency:
    a. Siapkan branch plan (lihat [Branch](#branch)), tandai `🚧 in progress` di tabel `Phase status`, [commit dokumen](#state-plan), lalu catat `PRE=$(git rev-parse HEAD)` dan, kalau gates on, `sha256sum ${BUBATR_HOME}/quality-gates.yaml`.
-   b. Spawn satu builder subagent dengan [Prompt Subagent](#prompt-subagent), `model` / `effort` builder dari header. Tunggu sampai selesai. Jika lapor `PARTIAL`: ikuti [Resume](#resume) dulu, baru lanjut ke c.
+   b. Spawn satu builder subagent dengan [Prompt Subagent](#prompt-subagent), `model` / `effort` builder dari header. Tunggu sampai selesai. Jika lapor `BLOCKED` dengan baris `TC-xx:` dan belum ada commit kode: ikuti [Pre-flight TC](#pre-flight-tc), lalu tunggu lagi. Jika lapor `PARTIAL`: ikuti [Resume](#resume) dulu, baru lanjut ke c.
    c. Verifikasi laporan, jangan percaya begitu saja: branch aktif = branch plan (`git branch --show-current`), commit SHA baru di branch ini (`git log --format=%H $PRE..HEAD` memuatnya), tidak ada commit yang mencampur kode dan `${BUBATR_HOME}` (`git log --name-only --format=%h $PRE..HEAD`; commit dokumen milik koordinator boleh ada saat [Resume](#resume), asal hanya berisi dokumen), `git status` bersih di luar `${BUBATR_HOME}`, tidak ada `- [ ]` tersisa di section Tasks dan Acceptance phase itu, `git worktree list` tidak bertambah, lalu [Cek Anti-Akal](#cek-anti-akal).
    d. Test plan on:
       - jalankan [TC cek](#tc-cek) milik phase ini;
@@ -178,11 +178,25 @@ Aturan:
 - Tulisan permanen di luar mesin: <external_writes yang diizinkan user untuk run ini beserta
   batasnya, atau "tidak ada yang diizinkan">.
 - Test case phase ini adalah spesifikasi perilaku yang akan dibuktikan verifier terpisah
-  setelah kamu selesai. Baca section `### TC-xx` yang disebut di atas, hanya itu. Test yang
-  kamu tulis untuk task `bukti TC-xx` harus meng-assert Expected TC tersebut, termasuk kasus
-  negatifnya. Kalau nama / lokasi test beda dari `Bukti (rencana)`, sebut di Executed changes.
+  setelah kamu selesai, dengan standar yang sama denganmu. Baca section `### TC-xx` yang
+  disebut di atas dan section `## Standar Bukti` di <path absolut test-plan.md>, hanya itu.
+- Pre-flight TC, sebelum mengubah kode apa pun: periksa tiap TC terhadap kode dan Summary
+  phase. Lapor BLOCKED tanpa mengubah kode kalau ada TC yang Expected-nya bertentangan dengan
+  kode / keputusan di plan, bisa dibaca dua cara yang menghasilkan test berbeda, menyebut
+  symbol / env / route / role yang tidak ada dan tidak dibuat phase ini, atau tidak bisa
+  dibuktikan di Level bukti-nya. Satu baris per TC:
+  `TC-xx: <masalah> — usul: <Expected / Level bukti / Mutasi pengganti>`.
+  Keraguan kecil yang tidak mengubah test: ambil bacaan paling ketat, tulis di Findings, lanjut.
+- Test untuk task `bukti TC-xx` harus memenuhi Standar Bukti: meng-assert Expected termasuk
+  kasus negatifnya, di Level bukti TC itu. Sebelum commit, jalankan sendiri tiap mutasi di
+  `**Mutasi:**` dengan cara di Standar Bukti (salinan di luar working tree, bukan di working
+  tree). Test yang tetap lulus pada salah satu mutasi: perkuat test-nya. TC tanpa baris Mutasi:
+  pilih sendiri 1-2 mutasi yang menyasar Expected. Tulis di Executed changes satu baris per TC:
+  `TC-xx: <nama test>, level <...>; mutasi <...> → gagal`.
+  Kalau nama / lokasi test beda dari `Bukti (rencana)`, sebut di Executed changes.
   Jangan ubah isi test plan (status, Pass criteria, Deviation Log) — itu tugas verifier.
-  TC yang menurutmu salah atau tidak mungkin dipenuhi: jangan diakali, tulis di Findings, laporkan.
+  TC yang ternyata salah atau tidak mungkin dipenuhi setelah kode jadi: jangan diakali, tulis
+  di Findings, laporkan.
 - Kalau phase ini punya baris `**Baca dulu:**`, baca bagian yang ditunjuk, hanya itu.
   Selain itu jangan baca phase lain. Membuka file phase lain hanya boleh untuk
   menambah baris `**Baca dulu:**` (lihat di bawah).
@@ -213,6 +227,22 @@ Jawaban akhir, maksimal 15 baris:
 status (DONE / BLOCKED / PARTIAL), commit SHA, task tersisa, gate gagal (error dikutip),
 keputusan yang dibutuhkan, phase mana yang diberi baris `Baca dulu` (atau -).
 ```
+
+## Pre-flight TC
+
+Builder memeriksa TC phase-nya sebelum mengubah kode (lihat [Prompt Subagent](#prompt-subagent)). TC yang salah ketahuan di awal, bukan setelah satu putaran build dan verifikasi.
+
+1. Builder lapor `BLOCKED` dengan baris `TC-xx: <masalah> — usul: <...>`. Pastikan belum ada commit kode (`git log $PRE..HEAD` kosong) dan working tree bersih di luar `${BUBATR_HOME}`. Ada perubahan kode: perlakukan sebagai `BLOCKED` biasa ([Kondisi Berhenti](#kondisi-berhenti)).
+2. Tanyakan ke user, semua TC sekaligus, satu pilihan per TC:
+   1. pakai usul builder;
+   2. TC tetap seperti tertulis;
+   3. ubah dengan cara lain (user menulis);
+   4. `WAIVED` dengan alasan.
+3. Terapkan ke test plan: ubah `**Expected:**` / `**Level bukti:**` / `**Mutasi:**` / Pass criteria TC itu sesuai pilihan, tambah baris Deviation Log (`pre-flight builder <X>`, apa yang diubah, keputusan user). Jangan ubah TC yang tidak dilaporkan.
+4. [Commit dokumen](#state-plan), lalu [lanjutkan builder](#lanjutkan-subagent) dengan: `Pre-flight selesai. TC diubah: <TC-ID, ...> (baca ulang section-nya). TC tetap: <TC-ID, ...>. Lanjutkan phase.`
+5. Builder boleh melapor pre-flight lagi hanya untuk TC yang baru diubah. Laporan pre-flight kedua untuk TC yang sama: berhenti.
+
+Pre-flight bukan putaran perbaikan dan tidak dihitung dalam batas putaran.
 
 ## TC cek
 
@@ -281,11 +311,12 @@ Aturan:
 - Command tidak boleh meninggalkan file di working tree.
 - Batasan lingkungan (wajib dipatuhi):
   <environment.constraints, satu baris per item, atau ->
-- Boleh mutation check: salin repo ke direktori sementara di luar working tree (cp, bukan
-  worktree), rusak kode yang diuji termasuk wiring-nya, pastikan test gagal. Salin seperlunya
-  untuk build / test package itu; dependency besar (node_modules, vendor, cache build) di-symlink,
-  jangan disalin. Putaran perbaikan / temuan: mutation check hanya untuk TC baru dan TC yang
-  file test-nya berubah di putaran itu.
+- Standar penilaian: section `## Standar Bukti` di <path absolut test-plan.md> (level bukti,
+  mutasi, cara menjalankan mutasi, kriteria umum). Builder bekerja dengan standar yang sama.
+- Mutation check: wajib untuk tiap mutasi di baris **Mutasi:** TC; ulangi sendiri, jangan
+  percaya klaim mutasi di Executed changes. Boleh tambah mutasi lain yang melanggar Expected.
+  TC tanpa baris Mutasi: pilih sendiri. Putaran perbaikan / temuan: mutation check hanya untuk
+  TC baru dan TC yang file test-nya berubah di putaran itu.
 - Jangan melapor selagi masih ada proses atau background task milikmu. Laporkan tepat sekali.
 - Baca: section `### TC-xx` yang disebut, `### Executed changes` phase terkait, dan
   `git diff <PRE>..<POST> -- . ':(exclude)<${BUBATR_HOME} relatif>'`. Ada base putaran: diff
@@ -294,8 +325,10 @@ Aturan:
 - Untuk tiap TC:
   1. Temukan bukti: test di `Bukti (rencana)` atau nama pengganti di Executed changes.
   2. Baca test-nya. Assertion harus memeriksa Expected TC (nilai, error, side effect),
-     termasuk kasus negatif. Test yang hanya cek "tidak error" / "tidak nil", assertion
-     yang selalu benar, atau Expected yang diganti diam-diam = FAIL.
+     termasuk kasus negatif, di Level bukti TC. Test yang hanya cek "tidak error" / "tidak nil",
+     assertion yang selalu benar, level lebih rendah dari Level bukti, mutasi yang tidak
+     membuat test gagal, atau Expected yang diganti diam-diam = FAIL. FAIL karena mutasi:
+     sebut mutasinya di Deviation Log.
   3. Jalankan test tersebut sendiri. Jangan percaya Results builder.
      Tipe integration: ikuti "Integration oleh Verifier" di <path absolut exec.md> untuk profil
      <Px>. Kalau menjalankan: aturan Integration di <path absolut plan-gates.md> (deployment
@@ -357,7 +390,7 @@ Lalu, sebelum phase berikutnya:
 
 Semua temuan yang dipilih "perbaiki sekarang" dikerjakan dalam putaran yang sama. Kalau task tambahannya membuat phase melewati [batas task](./plan.md#phase-size-limit): jangan ditambahkan, katakan ke user, tawarkan issue atau phase baru.
 
-1. Test plan: tambah TC per temuan (`Sumber: verifier <X>`, baris di `## Status TC` dan section `### TC-xx`). Tulis Expected sebagai perilaku yang bisa dibuktikan; kata mutlak ("selalu", "semua") hanya kalau memang tidak ada pengecualian.
+1. Test plan: tambah TC per temuan (`Sumber: verifier <X>`, baris di `## Status TC` dan section `### TC-xx`). Tulis Expected sebagai perilaku yang bisa dibuktikan; kata mutlak ("selalu", "semua") hanya kalau memang tidak ada pengecualian. TC `unit` / `integration` wajib baris `**Level bukti:**` dan `**Mutasi:**` ([Standar Bukti](./test-plan.md#standar-bukti)); temuan `celah-test` dari mutasi verifier → mutasi itu masuk baris `**Mutasi:**`.
 2. Test plan: kembalikan **semua** TC phase ini ke `⏳ pending`, termasuk yang sudah `PASS` (putaran ini mengubah kode di bawahnya); step 5 yang memutuskan mana yang cukup di-re-run. Tambah baris Deviation Log `Putaran temuan <X>` berisi TC baru dan keputusan user.
 3. Phase file: tambah task `- [ ] … — bukti TC-xx`, tambah TC di `**Test cases:**`, kosongkan lagi checkbox `### Acceptance`, status `🚧 in progress` (juga di tabel plan).
 4. [Commit dokumen](#state-plan), catat `PRE` baru (sekaligus `PRE_R` putaran ini), [lanjutkan builder](#lanjutkan-subagent) phase ini dengan pesan berikut. Kalau terpaksa spawn baru: [Prompt Subagent](#prompt-subagent) ditambah pesan yang sama.
@@ -419,7 +452,7 @@ Phase penerus tidak membaca ulang Findings / Notes secara penuh. Penulis temuan 
 
 Berhenti dan lapor ke user jika:
 
-- subagent melapor `BLOCKED` (atau `PARTIAL` yang ternyata menunggu keputusan: perlakukan sebagai `BLOCKED`, tanpa resume), atau gate / acceptance gagal;
+- subagent melapor `BLOCKED` (atau `PARTIAL` yang ternyata menunggu keputusan: perlakukan sebagai `BLOCKED`, tanpa resume), atau gate / acceptance gagal. Pengecualian: `BLOCKED` pre-flight tanpa perubahan kode ditangani [Pre-flight TC](#pre-flight-tc);
 - subagent masih `PARTIAL` setelah satu kali resume;
 - verifikasi step 3c tidak cocok dengan laporan;
 - verifier mengubah kode / commit, ada TC `BLOCKED`, atau TC masih `FAIL` setelah satu putaran perbaikan (lihat [Verifier](#verifier));

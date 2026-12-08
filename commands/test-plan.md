@@ -106,6 +106,57 @@ Gates off: tanpa tipe `integration`. Skenario yang butuh deployment masuk `## Di
 - TC yang perilakunya baru lengkap setelah beberapa phase → phase paling akhir dari rangkaian itu.
 - Phase yang sudah `✔ done` / `✅ merged` (test plan untuk plan lama): jangan dipetakan ke sana. Pakai phase pending terdekat sesudahnya; TC itu jadi bukti regresi.
 
+## Standar Bukti
+
+Satu standar untuk builder dan verifier: builder memenuhinya sebelum commit, verifier menilai dengannya. Kriteria verifier yang tidak tertulis di section ini atau di TC tidak boleh menjadi alasan `FAIL`, kecuali mutasi tambahan (lihat di bawah).
+
+TC `unit` dan `integration` wajib punya dua baris setelah `**Expected:**`:
+
+```markdown
+**Level bukti:** rakitan, DB nyata
+**Mutasi:** cabut `SetSubjectGuard` di `buildApp`; predikat `decidable` menerima DRAFT
+```
+
+### Level bukti
+
+| Level | Artinya |
+|---|---|
+| `fungsi` | function / method dipanggil langsung |
+| `handler` | HTTP handler / server action dengan dependency tiruan |
+| `rakitan` | aplikasi dirakit dengan wiring produksi (mis. `buildApp`), diuji lewat HTTP |
+| `render` | halaman / komponen dirender; assertion pada yang tampil dan pada isi form yang terkirim |
+| `DB nyata` | database sungguhan, bukan memori / mock; ter-skip = gagal |
+
+Satu TC boleh butuh lebih dari satu level. Pilih level terendah yang tetap gagal saat perilakunya salah:
+
+- Expected tentang yang tampil atau terkirim dari UI → `render`. Hasil action / `load` saja tidak cukup.
+- Guard / dependency yang dipasang lewat wiring → `rakitan`.
+- Lock, transaksi, constraint, query → `DB nyata`.
+
+### Mutasi
+
+1–3 perubahan kecil pada kode yang membuat perilaku di Expected salah. Test bukti harus **gagal** pada tiap mutasi.
+
+- Sebut target konkret: symbol, kondisi, baris wiring, field. Bukan "rusak guard-nya".
+- Prioritas: guard / wiring dicabut, kondisi / filter dibalik atau dibuang, lock / transaksi dihapus, field yang dirender / dikirim dihapus.
+- Kasus negatif di Expected: minimal satu mutasi menyasarnya.
+- Symbol yang belum ada (dibuat phase itu): sebut perannya, mis. "guard status di route start dicabut".
+
+Cara menjalankan (builder dan verifier sama): salin repo ke direktori sementara di luar working tree (`cp`, bukan worktree), seperlunya untuk build / test package itu; dependency besar (`node_modules`, vendor, cache build) di-symlink. Ubah kode di salinan, jalankan test bukti, hapus salinan. **Jangan** mutasi di working tree.
+
+### Kriteria umum
+
+Berlaku untuk semua TC `unit` / `integration`, tanpa ditulis ulang di TC:
+
+- assertion memeriksa nilai, error, dan side effect di Expected, termasuk kasus negatif; bukan hanya "tidak error" / "tidak nil";
+- test jalan di level dan mode yang ditulis, 0 skip;
+- tiap mutasi di `**Mutasi:**` membuat test gagal;
+- Expected tidak dipersempit diam-diam.
+
+Verifier boleh mencoba mutasi lain. Test yang lolos pada mutasi tambahan yang melanggar Expected tetap `FAIL`; mutasinya ditulis di Deviation Log.
+
+TC lama tanpa `**Level bukti:**` / `**Mutasi:**`: builder dan verifier memakai kriteria umum; verifier memilih mutasi sendiri.
+
 ## Protocol
 
 1. Baca plan header. Plan issue-only atau `**Test plan:** off` → berhenti, laporkan. `TP-<plan-id>.md` sudah ada → berhenti, laporkan (test plan yang berjalan tidak ditimpa; tambah TC manual kalau perlu).
@@ -156,6 +207,9 @@ Aturan:
 - Gates <on|off>. Off: tanpa tipe integration.
 - Profil <P2|P3|P4>: lingkup dan batas TC per phase sesuai "Lingkup per Profil".
 - Tipe statis hanya untuk yang tidak bisa dijalankan sebelum Gate: integration, wajib baris **Runtime:**.
+- TC unit / integration wajib baris **Level bukti:** dan **Mutasi:** sesuai section "Standar Bukti".
+  Mutasi menyebut symbol yang sudah kamu baca di kode, atau peran symbol yang dibuat
+  Planned changes. Builder dan verifier memakai dua baris itu apa adanya.
 - TC tipe cek wajib punya baris **Command:** dan **Expect:** sesuai format di file command itu,
   dan path di Command sudah kamu periksa keberadaannya.
 - Petakan tiap TC ke satu phase sesuai aturan Pemetaan ke Phase.
@@ -193,10 +247,13 @@ Jawaban akhir: isi dua section itu saja, lalu satu baris ringkasan jumlah TC per
 **Given:** <state awal konkret>
 **When:** <aksi / input konkret>
 **Expected:** <hasil yang di-assert: nilai, error, side effect>
+**Level bukti:** fungsi, DB nyata
+**Mutasi:** hapus cek saldo di `Ledger.PostEntry`; `PostEntry` tidak menulis baris jurnal
 **Bukti (rencana):** `TestLedger_PostEntry` di `ledger/post_test.go`
 **Pass criteria:**
 
 - [ ] test ada dan assertion-nya memeriksa Expected di atas (bukan hanya "tidak error")
+- [ ] test jalan di Level bukti, tiap Mutasi membuat test gagal
 - [ ] `go test ./ledger -run TestLedger_PostEntry` pass
 
 ### TC-03: `legacyPost()` tidak lagi dipakai
@@ -225,7 +282,8 @@ Jawaban akhir: isi dua section itu saja, lalu satu baris ringkasan jumlah TC per
 ## Rule
 
 ```text
-plan bilang cara membangun, test plan bilang cara membuktikan. Yang membangun bukan yang membuktikan.
+plan bilang cara membangun, test plan bilang cara membuktikan. Yang membangun bukan yang membuktikan,
+tapi keduanya memakai standar bukti yang sama.
 ```
 
 Setiap TC wajib punya Expected yang bisa di-assert dan Pass criteria yang terukur.

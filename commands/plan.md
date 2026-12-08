@@ -106,7 +106,9 @@ Plan dan test plan dibuat berpasangan, tetapi ditulis oleh pihak berbeda:
 | Menjawab | bagaimana mengubah kode | bagaimana tahu hasilnya benar |
 | Sumber | ADR › Migration Plan, Shape Implementasi | ADR › Keputusan, Konsekuensi, Risk, contract kode |
 | Ditulis oleh | sesi `plan` | subagent context baru, tanpa membaca Tasks / Acceptance |
-| Dipakai oleh | builder subagent `exec` | verifier subagent `exec` |
+| Dipakai oleh | builder subagent `exec` | builder (spesifikasi + pre-flight) dan verifier subagent `exec` |
+
+Yang independen adalah **derivasi** TC, bukan isinya. Builder membaca TC phase-nya dan [Standar Bukti](./test-plan.md#standar-bukti) yang sama dengan verifier (level bukti, mutasi), lalu memeriksa TC sebelum menulis kode ([Pre-flight TC](./exec.md#pre-flight-tc)).
 
 - Mode ADR dan ADR + `--issues`: wajib. Issue-only: tidak dibuat (`**Test plan:** off — issue-only`). `--no-test-plan "<alasan>"`: tidak dibuat.
 - Hasil yang terlihat di plan: baris header `**Test plan:**`, baris `**Test cases:**` di header phase, dan task `tulis test ... — bukti TC-xx` di phase kerja.
