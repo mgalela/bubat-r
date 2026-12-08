@@ -83,11 +83,11 @@ Tanpa phase file, potong dulu section phase dari plan file: `awk '/^## Phase <X>
       - Verify `final`: verifier tidak dijalankan di sini, TC `unit` / `integration` / `statis` tetap `⏳ pending` sampai step 5.
    e. Update status phase ke `✔ done` + SHA + tanggal di tabel `Phase status`, header `**Status:**` / `**Commit SHA:**` phase, dan tabel `Detail Plans` (jika ada). `✅ merged` hanya jika sudah benar-benar merge.
    f. [Commit dokumen](#state-plan) hasil phase di branch plan.
-4. Ada [temuan di luar TC](#temuan-di-luar-tc): selesaikan dulu. Lalu berhenti (lihat [Kondisi Berhenti](#kondisi-berhenti)) atau lanjut ke phase berikutnya.
+4. Ada [temuan di luar TC](#temuan-di-luar-tc): terapkan rekomendasinya. Hanya temuan "perbaiki sekarang" yang ditanyakan ke user; sisanya dicatat otomatis dan exec lanjut ke phase berikutnya (kecuali [Kondisi Berhenti](#kondisi-berhenti)).
 5. Kalau semua phase plan sudah `✔ done` / `✅ merged`:
    - Verify `final`: jalankan [Verifier Final](#verifier-final).
    - Sapu test plan — awk "seluruh TC yang belum PASS / WAIVED" harus kosong. Kosong: `**Execution status:** ✔ pass`. Tidak kosong: `❌ fail`, laporkan TC-nya. Jangan ubah status TC sendiri.
-6. Laporkan ke user: tabel phase / status / SHA / token vs estimasi / durasi, ringkasan TC per phase (PASS / FAIL / BLOCKED / pending), temuan penting, command untuk melanjutkan, nama branch plan beserta SHA commit dokumen terakhir tiap phase (titik merge), dan perubahan yang belum di-commit kalau ada. Verify `final` dan test plan belum `✔ pass`: ingatkan jangan merge phase dulu.
+6. Laporkan ke user: **paling atas** temuan `keamanan` run ini (lihat [Temuan di Luar TC](#temuan-di-luar-tc)), lalu tabel phase / status / SHA / token vs estimasi / durasi, ringkasan TC per phase (PASS / FAIL / BLOCKED / pending), tabel temuan yang dicatat otomatis (temuan, label, rekomendasi, tujuan; user boleh mengubah keputusannya), command untuk melanjutkan, nama branch plan beserta SHA commit dokumen terakhir tiap phase (titik merge), dan perubahan yang belum di-commit kalau ada. Verify `final` dan test plan belum `✔ pass`: ingatkan jangan merge phase dulu.
 
 Phase dianggap **selesai** (`✔ done`, memenuhi dependency phase berikutnya) jika semua task dan acceptance tercentang, gate hijau, sudah di-commit, dan TC milik phase itu `PASS` (atau `WAIVED` oleh user): semua TC kalau Verify `phase`, hanya TC `cek` kalau Verify `final`.
 
@@ -163,6 +163,9 @@ Aturan:
   hapus test, termasuk skip lewat helper. Pengecualian hanya yang tertulis eksplisit di task.
   Koordinator memeriksa diff. Test yang terpaksa skip di mode tertentu: sebut di Findings.
 - Command gate tidak boleh meninggalkan file di working tree (profile coverage, report).
+- Gate task `bukti TC-xx`: test harus benar-benar jalan. Ter-skip (mis. butuh DB nyata tapi
+  dijalankan mode mock) atau 0 test jalan = gate gagal; pakai env / mode yang menjalankannya.
+  Tidak bisa dijalankan di lingkungan ini: BLOCKED, jangan dianggap lulus.
 - Output command gate yang panjang (lint, test suite, coverage): arahkan ke file di luar working
   tree ($TMPDIR), lalu baca ringkasan dan bagian yang gagal saja (tail / grep FAIL), bukan log penuh.
 - Integration test (hanya kalau gates on): pakai command `up` / `down` dari `quality-gates.yaml`
@@ -316,18 +319,19 @@ lalu `Di luar TC:` cacat atau celah yang kamu temukan tetapi tidak dicakup Expec
 [phase|lama] — muncul dari diff phase ini, atau sudah ada di base;
 [cacat|celah-test] — perilaku salah, atau perilaku benar yang tidak dijaga test;
 [diuji|terbaca] — kamu reproduksi, atau hanya dari membaca kode.
+Tambah label [keamanan] untuk akses lintas tenant / cabang / izin, pemalsuan aktor, injeksi,
+kebocoran data, atau kehilangan / korupsi data.
+Batas temuan di luar TC:
+- Cari hanya di file yang diubah diff dan pemanggil / yang dipanggil langsung olehnya. Jangan
+  menjelajah modul lain untuk mencari temuan.
+- Temuan `lama` hanya dilaporkan kalau [keamanan].
+- Maksimal 3 temuan, paling berbahaya dulu. Lebih dari itu: tulis `+<n> temuan lain` saja.
 Temuan di luar TC tidak mengubah status TC.
 ```
 
 ## Temuan di Luar TC
 
-TC `PASS` tidak berarti phase tanpa celah. Temuan `Di luar TC` dari verifier, atau temuan builder tentang cacat nyata, tidak boleh berhenti di laporan akhir. Setelah phase ditandai, dan sebelum phase berikutnya, tanyakan semua temuan phase itu ke user sekaligus, satu pilihan per temuan:
-
-1. perbaiki sekarang — masuk [Putaran Temuan](#putaran-temuan);
-2. jadikan issue — tulis di `Di luar cakupan` test plan dengan alasan dan tujuan tindak lanjut;
-3. abaikan — catat di Deviation Log dengan alasan.
-
-Koordinator tidak memilih sendiri, tetapi wajib menandai satu rekomendasi. Baca tabel dari atas; baris **pertama** yang cocok yang berlaku:
+TC `PASS` tidak berarti phase tanpa celah. Temuan `Di luar TC` dari verifier, atau temuan builder tentang cacat nyata, harus tercatat, tetapi tidak semuanya perlu menghentikan exec. Setelah phase ditandai, tentukan rekomendasi tiap temuan dari tabel di bawah. Baca dari atas; baris **pertama** yang cocok yang berlaku:
 
 | # | Temuan | Rekomendasi |
 |---|---|---|
@@ -337,11 +341,19 @@ Koordinator tidak memilih sendiri, tetapi wajib menandai satu rekomendasi. Baca 
 | 4 | `terbaca` | issue, dengan phase pending tujuan. Tidak ada phase yang bisa menampungnya dan temuannya `cacat`: perbaiki sekarang |
 | 5 | sisanya (`phase` + `cacat` + `diuji`) | perbaiki sekarang |
 
-Temuan keamanan atau kehilangan data, apa pun rekomendasinya, disampaikan jelas di teks biasa sebelum bertanya.
+Lalu, sebelum phase berikutnya:
+
+- **Rekomendasi issue: dicatat otomatis, tanpa bertanya.** Tulis di `## Di luar cakupan` test plan: item diawali `**Issue.**` (atau `**Issue ke phase <Y>.**` bila ada phase pending tujuan), sumber `verifier <X>` / `builder <X>` + tanggal + label, alasan `otomatis: rekomendasi #<n>`. Phase tujuan hanya diberi baris [`**Baca dulu:**`](#petunjuk-antar-phase); jangan tambah task tanpa user. Exec lanjut.
+- **Rekomendasi perbaiki sekarang (baris 5, atau baris 4 tanpa phase tujuan): tanyakan ke user**, semua temuan itu dari phase ini sekaligus, satu pilihan per temuan, rekomendasi ditandai:
+  1. perbaiki sekarang — masuk [Putaran Temuan](#putaran-temuan);
+  2. jadikan issue — dicatat seperti di atas, alasan = keputusan user;
+  3. abaikan — catat di Deviation Log dengan alasan.
+- **Label `keamanan`** (dari verifier, atau temuan builder tentang akses lintas tenant / cabang / izin, pemalsuan aktor, kebocoran atau kehilangan data): tidak menghentikan exec dengan sendirinya. Item diawali `**Keamanan.**` di `Di luar cakupan`, dan wajib tampil paling atas di laporan akhir run (Protocol step 6), dengan file / route dan buktinya. Kalau rekomendasinya perbaiki sekarang, tetap ditanyakan seperti biasa.
+- Temuan otomatis tidak di-commit terpisah; ikut [commit dokumen](#state-plan) phase itu.
 
 ### Putaran Temuan
 
-**Maksimal satu putaran temuan per phase.** Penandanya baris `Putaran temuan <X>` di Deviation Log, jadi tetap berlaku di sesi baru. Temuan yang muncul dari putaran itu tidak ditawari "perbaiki sekarang": pilihannya issue, abaikan, atau berhenti (user yang menentukan apakah jadi phase atau plan baru). Tanpa batas ini setiap verifier membuka putaran berikutnya.
+**Maksimal satu putaran temuan per phase.** Penandanya baris `Putaran temuan <X>` di Deviation Log, jadi tetap berlaku di sesi baru. Temuan yang muncul dari putaran itu tidak ditawari "perbaiki sekarang": semuanya dicatat otomatis sebagai issue (label `keamanan` tetap ke atas laporan akhir); user yang menentukan nanti apakah jadi phase atau plan baru. Tanpa batas ini setiap verifier membuka putaran berikutnya.
 
 Semua temuan yang dipilih "perbaiki sekarang" dikerjakan dalam putaran yang sama. Kalau task tambahannya membuat phase melewati [batas task](./plan.md#phase-size-limit): jangan ditambahkan, katakan ke user, tawarkan issue atau phase baru.
 

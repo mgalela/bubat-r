@@ -117,10 +117,12 @@ Gates off: tanpa tipe `integration`. Skenario yang butuh deployment masuk `## Di
    - TC yang mendeteksi perubahan: harus **gagal** sekarang. Lulus sebelum ada perubahan → command salah.
    - TC penjaga "tidak berubah": lulus sekarang. Buktikan command bisa gagal: tiap path ada (`git ls-files <path>` tidak kosong) dan pola dengan target yang diperiksa memang cocok dengan isi saat ini.
    - Command yang tidak memenuhi: perbaiki, atau jadikan `unit`. Laporkan yang diubah.
+
+   Lalu cek rujukan tiap TC (semua tipe): setiap nama env, key config, flag, atau path file yang disebut Given / Expected dan dianggap **sudah** ada harus terbaca oleh kode non-test: `git grep -F '<nama>' -- . ':(exclude)*_test.*' ':(exclude)*.test.*' ':(exclude)*.spec.*'` tidak kosong. Nama yang baru akan dibuat plan (tertulis di task plan) dikecualikan. Kosong → spesifikasi salah: perbaiki TC; kalau asalnya dari ADR, tulis di `## Di luar cakupan` sebagai `**ADR salah.**` dan laporkan ke user.
 5. Sambungkan ke plan (ini yang membuat test plan dipakai):
    - Header plan: `**Test plan:** \`STAGES/overlays/test-plans/TP-<plan-id>.md\``.
    - Header tiap phase yang punya TC, setelah `**Depends on:**`: `**Test cases:** TC-03, TC-07`. Bentuk detail: tulis di `phase-<X>.md`.
-   - Tiap phase **kerja** yang punya TC `unit`: tambah task penulisan test, satu task per file test (boleh mencakup beberapa TC): `- [ ] tulis test \`<TestName>\` di \`<path_test>\` — bukti TC-03, TC-04 — gate: \`<test cmd> -run <TestName>\` pass`. `<test cmd>` harus lengkap bisa dijalankan, termasuk env sesuai `environment.constraints`. Builder boleh memakai nama lain asal disebut di Executed changes.
+   - Tiap phase **kerja** yang punya TC `unit`: tambah task penulisan test, satu task per file test (boleh mencakup beberapa TC): `- [ ] tulis test \`<TestName>\` di \`<path_test>\` — bukti TC-03, TC-04 — gate: \`<test cmd> -run <TestName>\` pass`. `<test cmd>` harus lengkap bisa dijalankan, termasuk env sesuai `environment.constraints`, dan dalam mode yang benar-benar menjalankan test itu: test yang butuh DB / service nyata memakai command mode nyata (mis. DSN test DB), bukan mode mock yang membuatnya ter-skip. Gate: pass, 0 skip. Builder boleh memakai nama lain asal disebut di Executed changes.
    - Phase `Gate: integration`: tambah task skenario untuk tiap TC `integration`.
    - TC `cek`: tidak perlu task; koordinator `exec` menjalankan command-nya.
    - TC `statis`: tidak perlu task test; pastikan phase `Gate: integration` punya task yang menjalankan hal di `**Runtime:**`.
