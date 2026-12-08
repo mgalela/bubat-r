@@ -110,7 +110,7 @@ Gates off: tanpa tipe `integration`. Skenario yang butuh deployment masuk `## Di
 
 Satu standar untuk builder dan verifier: builder memenuhinya sebelum commit, verifier menilai dengannya. Kriteria verifier yang tidak tertulis di section ini atau di TC tidak boleh menjadi alasan `FAIL`, kecuali mutasi tambahan (lihat di bawah).
 
-TC `unit` dan `integration` wajib punya dua baris setelah `**Expected:**`:
+TC `unit` wajib punya dua baris setelah `**Expected:**`. TC `integration` juga, tetapi `**Mutasi:** -` boleh: mutasi di sana berarti rebuild deployment, verifier cukup mengaudit assertion.
 
 ```markdown
 **Level bukti:** rakitan, DB nyata
@@ -126,6 +126,7 @@ TC `unit` dan `integration` wajib punya dua baris setelah `**Expected:**`:
 | `rakitan` | aplikasi dirakit dengan wiring produksi (mis. `buildApp`), diuji lewat HTTP |
 | `render` | halaman / komponen dirender; assertion pada yang tampil dan pada isi form yang terkirim |
 | `DB nyata` | database sungguhan, bukan memori / mock; ter-skip = gagal |
+| `deployment` | server dan service nyata lewat `up` / `down` dari `quality-gates.yaml`; hanya TC `integration` |
 
 Satu TC boleh butuh lebih dari satu level. Pilih level terendah yang tetap gagal saat perilakunya salah:
 
@@ -207,7 +208,8 @@ Aturan:
 - Gates <on|off>. Off: tanpa tipe integration.
 - Profil <P2|P3|P4>: lingkup dan batas TC per phase sesuai "Lingkup per Profil".
 - Tipe statis hanya untuk yang tidak bisa dijalankan sebelum Gate: integration, wajib baris **Runtime:**.
-- TC unit / integration wajib baris **Level bukti:** dan **Mutasi:** sesuai section "Standar Bukti".
+- TC unit wajib baris **Level bukti:** dan **Mutasi:**; TC integration wajib **Level bukti:**,
+  **Mutasi:** boleh `-`. Aturannya di section "Standar Bukti".
   Mutasi menyebut symbol yang sudah kamu baca di kode, atau peran symbol yang dibuat
   Planned changes. Builder dan verifier memakai dua baris itu apa adanya.
 - TC tipe cek wajib punya baris **Command:** dan **Expect:** sesuai format di file command itu,
