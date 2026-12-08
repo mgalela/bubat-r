@@ -133,7 +133,8 @@ Est      = builder + verifier        dibulatkan ke 5k, ditulis ~NNNk
 ```
 
 - Verify `final`: per phase hanya `builder`; tulis perkiraan verifier final di bawah tabel. Verify `off`: hanya `builder`.
-- Kasar: dikalibrasi dari satu project, satu putaran, tanpa sesi koordinator. Phase yang butuh putaran perbaikan / temuan pernah memakai 2–4× estimasi. Tulis satu baris itu di bawah tabel.
+- Kasar: dikalibrasi dari satu project, satu putaran, tanpa sesi koordinator. Phase yang butuh putaran perbaikan / temuan pernah memakai 2–4× estimasi (sebelum putaran ulang melanjutkan subagent dan re-run TC lama). Tulis satu baris itu di bawah tabel.
+- Di bawah tabel tulis dua total: `satu putaran` (jumlah `Est. token`) dan `dengan putaran temuan` (×1,7). Faktor ×1,7 baru dari satu sampel; sebut itu.
 - `Token` dan `Durasi` ditulis `—`; diisi [`exec`](./exec.md#pemakaian).
 - Laporkan total estimasi di jawaban akhir `plan`.
 

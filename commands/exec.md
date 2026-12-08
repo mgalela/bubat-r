@@ -1,6 +1,6 @@
 # bubat-r exec
 
-Eksekusi refactor plan phase demi phase. Satu phase = satu **builder** subagent dengan context baru. Test case dibuktikan terhadap test plan oleh **verifier** subagent terpisah — per phase atau sekali di akhir, sesuai profil plan ([`plan-profile.md`](./plan-profile.md)). Sesi utama hanya koordinator.
+Eksekusi refactor plan phase demi phase. Satu phase = satu **builder** subagent dengan context baru. Test case dibuktikan terhadap test plan oleh **verifier** subagent terpisah — per phase atau sekali di akhir, sesuai profil plan ([`plan-profile.md`](./plan-profile.md)). Putaran ulang phase yang sama melanjutkan subagent itu, bukan spawn baru (lihat [Lanjutkan Subagent](#lanjutkan-subagent)). Sesi utama hanya koordinator.
 
 ## Intent
 
@@ -163,6 +163,8 @@ Aturan:
   hapus test, termasuk skip lewat helper. Pengecualian hanya yang tertulis eksplisit di task.
   Koordinator memeriksa diff. Test yang terpaksa skip di mode tertentu: sebut di Findings.
 - Command gate tidak boleh meninggalkan file di working tree (profile coverage, report).
+- Output command gate yang panjang (lint, test suite, coverage): arahkan ke file di luar working
+  tree ($TMPDIR), lalu baca ringkasan dan bagian yang gagal saja (tail / grep FAIL), bukan log penuh.
 - Integration test (hanya kalau gates on): pakai command `up` / `down` dari `quality-gates.yaml`
   apa adanya (rebuild dari kode ini, down tanpa -v, down tetap dijalankan walau test gagal).
   Aturan lengkap: <path absolut plan-gates.md> bagian Integration. Deployment sudah ada sebelum
@@ -235,8 +237,10 @@ Dipakai dua cara:
 1. Catat `POST=$(git rev-parse HEAD)`. Spawn verifier dengan [Prompt Verifier](#prompt-verifier).
 2. Setelah selesai, cek: `git rev-parse HEAD` == `POST`, `git status` bersih di luar `${BUBATR_HOME}`, `git worktree list` tidak bertambah, dan awk TC yang diverifikasi tidak menyisakan yang belum PASS / WAIVED. Kalau verifier mengubah kode atau commit: verifikasi gagal, berhenti.
 3. Ada TC `FAIL` dan verifier tidak meminta keputusan: **satu** putaran perbaikan.
-   - Spawn builder baru (`model` / `effort` builder) dengan prompt yang sama, ditambah: `Putaran perbaikan. TC gagal: <TC-ID>. Baca Deviation Log test plan untuk baris TC itu, perbaiki kode / test, commit.`
-   - Ulangi step 3c (dengan `PRE` yang sama), TC cek, lalu verifier lagi untuk semua TC yang sama.
+   - Catat `PRE_R=$(git rev-parse HEAD)`. [Lanjutkan builder](#lanjutkan-subagent) phase ini dengan: `Putaran perbaikan. TC gagal: <TC-ID>. Baca Deviation Log test plan untuk baris TC itu, perbaiki kode / test, commit.`
+   - Ulangi step 3c (dengan `PRE` yang sama), TC cek, lalu:
+     - TC yang tadi `PASS`: [Re-run TC Lama](#re-run-tc-lama) dengan `PRE_R`; sisanya masuk daftar verifier.
+     - [Lanjutkan verifier](#lanjutkan-subagent) untuk TC yang tadi gagal ditambah sisa itu, dengan base putaran `PRE_R`.
    - Masih `FAIL`: berhenti, phase tetap `🚧 in progress`.
 4. TC `BLOCKED` (butuh keputusan, deployment tidak bisa up, TC tidak bisa dibuktikan secara jujur): berhenti, laporkan. User yang memutuskan: perbaiki TC, perbaiki kode, atau `WAIVED` dengan alasan di Deviation Log.
 5. Semua `PASS` / `WAIVED`: lanjut. Set `**Execution status:**` test plan ke `🚧 in progress` kalau masih `⏳ pending`.
@@ -262,6 +266,8 @@ Verifikasi test case <Phase X | final> dari test plan <path TP>. Plan: <path pla
 phase: <path phase file / section, atau "semua phase" untuk final>. Branch: <nama branch>
 (sudah aktif). Base: <PRE>. HEAD: <POST>. Profil: <Px>.
 TC yang diverifikasi: <TC-ID, ...>.
+<Hanya putaran perbaikan / temuan yang terpaksa spawn verifier baru: "Putaran <perbaikan|temuan>.
+Base putaran: <PRE_R>." Tanpa putaran: hapus baris ini.>
 
 Kamu verifier, bukan builder. Tujuanmu menemukan alasan TC TIDAK terpenuhi.
 
@@ -273,10 +279,15 @@ Aturan:
 - Batasan lingkungan (wajib dipatuhi):
   <environment.constraints, satu baris per item, atau ->
 - Boleh mutation check: salin repo ke direktori sementara di luar working tree (cp, bukan
-  worktree), rusak kode yang diuji termasuk wiring-nya, pastikan test gagal.
+  worktree), rusak kode yang diuji termasuk wiring-nya, pastikan test gagal. Salin seperlunya
+  untuk build / test package itu; dependency besar (node_modules, vendor, cache build) di-symlink,
+  jangan disalin. Putaran perbaikan / temuan: mutation check hanya untuk TC baru dan TC yang
+  file test-nya berubah di putaran itu.
 - Jangan melapor selagi masih ada proses atau background task milikmu. Laporkan tepat sekali.
 - Baca: section `### TC-xx` yang disebut, `### Executed changes` phase terkait, dan
-  `git diff <PRE>..<POST> -- . ':(exclude)<${BUBATR_HOME} relatif>'`. Kode lain boleh dibaca seperlunya untuk memahami test.
+  `git diff <PRE>..<POST> -- . ':(exclude)<${BUBATR_HOME} relatif>'`. Ada base putaran: diff
+  penuh dari base putaran saja; `<PRE>..<POST>` cukup `--stat`. Kode lain boleh dibaca
+  seperlunya untuk memahami test.
 - Untuk tiap TC:
   1. Temukan bukti: test di `Bukti (rencana)` atau nama pengganti di Executed changes.
   2. Baca test-nya. Assertion harus memeriksa Expected TC (nilai, error, side effect),
@@ -335,9 +346,9 @@ Temuan keamanan atau kehilangan data, apa pun rekomendasinya, disampaikan jelas 
 Semua temuan yang dipilih "perbaiki sekarang" dikerjakan dalam putaran yang sama. Kalau task tambahannya membuat phase melewati [batas task](./plan.md#phase-size-limit): jangan ditambahkan, katakan ke user, tawarkan issue atau phase baru.
 
 1. Test plan: tambah TC per temuan (`Sumber: verifier <X>`, baris di `## Status TC` dan section `### TC-xx`). Tulis Expected sebagai perilaku yang bisa dibuktikan; kata mutlak ("selalu", "semua") hanya kalau memang tidak ada pengecualian.
-2. Test plan: kembalikan **semua** TC phase ini ke `⏳ pending`, termasuk yang sudah `PASS` (putaran ini mengubah kode di bawahnya). Tambah baris Deviation Log `Putaran temuan <X>` berisi TC baru dan keputusan user.
+2. Test plan: kembalikan **semua** TC phase ini ke `⏳ pending`, termasuk yang sudah `PASS` (putaran ini mengubah kode di bawahnya); step 5 yang memutuskan mana yang cukup di-re-run. Tambah baris Deviation Log `Putaran temuan <X>` berisi TC baru dan keputusan user.
 3. Phase file: tambah task `- [ ] … — bukti TC-xx`, tambah TC di `**Test cases:**`, kosongkan lagi checkbox `### Acceptance`, status `🚧 in progress` (juga di tabel plan).
-4. [Commit dokumen](#state-plan), catat `PRE` baru, spawn satu builder dengan [Prompt Subagent](#prompt-subagent) ditambah:
+4. [Commit dokumen](#state-plan), catat `PRE` baru (sekaligus `PRE_R` putaran ini), [lanjutkan builder](#lanjutkan-subagent) phase ini dengan pesan berikut. Kalau terpaksa spawn baru: [Prompt Subagent](#prompt-subagent) ditambah pesan yang sama.
 
    ```text
    Putaran temuan. Phase ini sudah pernah selesai dan dibuka lagi atas keputusan user.
@@ -348,10 +359,34 @@ Semua temuan yang dipilih "perbaiki sekarang" dikerjakan dalam putaran yang sama
    ```
 
    Commit message: `refactor(<slug>): phase <X> — temuan <TC-ID, ...>`. Temuan `lama` yang layak dibawa ke base: minta commit tersendiri.
-5. Step 3c, [TC cek](#tc-cek) semua TC `cek` phase ini, lalu [Verifier](#verifier) untuk **semua** TC `unit` / `integration` / `statis` phase ini. Verify `final`: verifier tetap menunggu akhir.
+5. Step 3c, [TC cek](#tc-cek) semua TC `cek` phase ini, [Re-run TC Lama](#re-run-tc-lama) untuk TC lama `unit` / `integration` / `statis`, lalu [Verifier](#verifier) ([dilanjutkan](#lanjutkan-subagent), base putaran `PRE_R`) untuk TC baru ditambah TC lama yang tidak lolos re-run. Verify `final`: verifier tetap menunggu akhir.
 6. `FAIL` mengikuti aturan perbaikan di [Verifier](#verifier). Lulus: tandai phase `✔ done` lagi.
 
 TC phase **sebelumnya** tidak diverifikasi ulang; yang menjaganya test suite di Acceptance. Kalau diff putaran mengubah kode milik phase sebelumnya, sebut di laporan akhir.
+
+## Lanjutkan Subagent
+
+Putaran perbaikan dan putaran temuan melanjutkan builder / verifier phase yang sama lewat `SendMessage`, bukan spawn baru. Pemahaman file, diff, dan TC dari putaran sebelumnya masih ada di context-nya; spawn baru membayar ulang eksplorasi itu.
+
+- Builder dilanjutkan sebagai builder, verifier sebagai verifier. Jangan pernah meminta verifier memperbaiki kode atau builder membuktikan TC.
+- Catat ID / nama tiap subagent saat spawn. Hanya subagent phase ini yang boleh dilanjutkan.
+- Pesan lanjutan = teks putaran (perbaikan / temuan), ditambah satu baris: `Aturan dari prompt awal tetap berlaku. Base putaran: <PRE_R>. Laporkan dengan format jawaban akhir yang sama.` Verifier: tambah `TC yang diverifikasi: <TC-ID, ...>`.
+- Subagent tidak bisa dilanjutkan (sesi baru, tidak ada di `ListAgents`, ditolak): spawn baru dengan prompt penuh ditambah teks putaran. Sebut di laporan.
+- Model / effort tidak bisa diganti saat melanjutkan; itu tetap dari header plan.
+- Pemakaian: ikuti [Pemakaian](#pemakaian). Laporan subagent yang dilanjutkan mungkin kumulatif; kalau tidak jelas kumulatif atau per putaran, catat apa adanya dan sebut di laporan, jangan menebak.
+
+## Re-run TC Lama
+
+TC yang sudah `PASS` sebelum putaran, dan file test-nya tidak berubah di putaran itu, tidak perlu diaudit ulang: assertion-nya sudah diaudit, dan test yang sama masih harus hijau di kode baru. Koordinator cukup menjalankan test-nya lewat script, tanpa subagent. Semua langkah mekanis; satu syarat tidak terpenuhi → TC itu masuk daftar verifier.
+
+1. Hanya TC tipe `unit` yang tadinya `PASS`. `integration` dan `statis` selalu ke verifier.
+2. Nama test = isi kolom `Bukti` di `## Status TC` (satu atau lebih nama dalam backtick).
+3. Tiap nama: file test = `git grep -lw -- '<nama>' -- ':(glob)**/*_test.*' ':(glob)**/*.test.*' ':(glob)**/*.spec.*' ':(glob)**/test_*.py' ':(glob)**/tests/**'`. Harus tepat satu file.
+4. File itu tidak berubah di putaran: `git diff --quiet $PRE_R..HEAD -- <file>` exit 0.
+5. Command: baris task phase yang memuat nama itu, `` grep -F '<nama>' <phase-file> | grep -o 'gate: `[^`]*`' ``. Harus tepat satu. Command harus read-only selain cache build (sama dengan [TC cek](#tc-cek) step 1).
+6. Jalankan dengan output ke `$TMPDIR`, baca `tail`. Exit 0 dan output tidak menunjukkan 0 test jalan (`no tests to run`, `No test files found`, `0 passed`, skip) → `PASS`, SHA = `HEAD`, Bukti tetap, Deviation Log: `re-run koordinator, file test tidak berubah sejak <PRE_R>`. Exit non-0 → `FAIL`, Deviation Log dengan output (maksimal 5 baris), ikut aturan perbaikan di [Verifier](#verifier). Output meragukan → verifier.
+
+Re-run hanya menjaga TC lama dari regresi. Audit assertion dan mutation check tetap milik verifier untuk TC baru dan TC lama yang file test-nya disentuh.
 
 ## Petunjuk Antar Phase
 
