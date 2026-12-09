@@ -30,6 +30,8 @@ bubat-r plan --issues docs/issues/LI-20260806-00*.md
 | `--label <short>` | Suffix pendek untuk filename plan (≤30 char, no spaces). | — |
 | `--force` | Tetap tulis walau ada issue yang sudah punya `plan:` pointer ke plan lain. | off |
 | `--no-gates "<alasan>"` | Matikan quality gates (lihat [`plan-gates.md`](./plan-gates.md#opt-out)). Alasan wajib. | gates on |
+| `--profile <Px> ["<alasan>"]` | Kasus 1 saja: override profil (lihat [`plan-profile.md`](./plan-profile.md#override)). Kasus 2 selalu P1. | dinilai otomatis |
+| `--no-test-plan "<alasan>"` | Kasus 1 saja: tanpa test plan (lihat [`test-plan.md`](./test-plan.md#kapan-berlaku)). Kasus 2 selalu tanpa test plan. | test plan on (Kasus 1) |
 
 ## Issue Source Lookup
 
@@ -78,11 +80,13 @@ Ganti step 2–5 Protocol utama dengan:
 3. Verifikasi lokasi masih valid: untuk tiap `file:line`, cek file masih ada. File yang hilang → tandai `⚠️ stale (file tidak ada)`, keluarkan dari task, catat di `## Findings`. Jangan tulis task terhadap file yang tidak ada.
 4. Mapping issue → section plan mengikuti tabel di [Issue Resolution & Parsing](#issue-resolution--parsing).
 
-Step 6–12 Protocol utama tetap jalan, dengan penyesuaian:
+Step 6–14 Protocol utama tetap jalan, dengan penyesuaian:
 
 - Step 6 (`<slug>`): derive dari `--label` atau kategori dominan.
 - Step 9 (Phase A additive): versi issue = Phase A selalu **baseline & tooling**, bukan perbaikan kode (lihat [Phase Derivation](#phase-derivation)).
-- Step 11 (workflow-status): tulis ke section `## Active Issue-Sourced Plans` (buat kalau belum ada), bukan `## Active Refactoring Cycles`. Kolom: plan-id, path plan, Sumber (index/file/dir), Jumlah issue, Status = `⏳ pending`.
+- Step 5 dan 10 (profil): tidak dinilai. Header `**Profil:** P1 — issue-only`, `**Verify:** off` (lihat [`plan-profile.md`](./plan-profile.md#output-di-plan)).
+- Step 11 (test plan): dilewati. Header plan `**Test plan:** off — issue-only` (lihat [`test-plan.md`](./test-plan.md#kapan-berlaku)).
+- Step 13 (workflow-status): tulis ke section `## Active Issue-Sourced Plans` (buat kalau belum ada), bukan `## Active Refactoring Cycles`. Kolom: plan-id, path plan, Sumber (index/file/dir), Jumlah issue, Status = `⏳ pending`.
 
 Tambahan section di plan file: `## Source Issues` (lihat [Coverage Rule](#coverage-rule)) tepat setelah `## Goal`.
 

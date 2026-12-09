@@ -22,6 +22,7 @@ coverage:
     - "**/*_gen.go"
 
 integration:
+  runner: "compose"        # compose | script (runner milik repo; down hanya mematikan yang dinyalakan up)
   project: "bubatr-test"   # compose project khusus: up / down hanya menyentuh container milik project ini
   compose_file: "docker-compose.test.yml"
   up: "docker compose -p bubatr-test -f docker-compose.test.yml up -d --build"
@@ -29,6 +30,12 @@ integration:
   health_timeout_seconds: 120
   test: "go test -tags=integration -count=1 -v ./test/integration/..."
   down: "docker compose -p bubatr-test -f docker-compose.test.yml down"   # tanpa -v
+
+# Hal yang tidak bisa ditebak subagent dari kode. Aturan: commands/plan-gates.md › Lingkungan.
+environment:
+  requires: []             # cek read-only, mis. - { for: integration, check: "! ss -ltn | grep -q ':8080 '", why: "port app" }
+  constraints: []          # disalin ke setiap prompt subagent, mis. - "Ekspor hanya TEST_DATABASE_URL; jangan source .env"
+  external_writes: []      # mis. - "up memposting dana ke ledger bersama; tidak bisa dihapus"
 
 # File yang tidak boleh berubah selama exec kecuali task menyebutnya eksplisit.
 # Diisi saat config dibuat, dari file yang benar-benar ada di repo.

@@ -1,2 +1,4 @@
 node_modules/
 .version.json
+# hasil uji lokal, tidak dipublikasikan
+docs/TRIAL-*.md

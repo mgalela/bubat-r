@@ -44,7 +44,7 @@ Output:
    - Sisakan semua section lain untuk diisi user.
 11. Update `${BUBATR_HOME}/STAGES/A/00-workflow-status.md`:
     - Tambah section `## Active Refactoring Cycles` jika belum ada.
-    - Tambah row baru: `adr-code`, ADR path, Plan = `—`, ADR Status = `Proposed`, Impact = `No`.
+    - Tambah row baru: `adr-code`, ADR path, Plan = `—`, Test Plan = `—`, ADR Status = `Proposed`, Impact = `No`.
 
 ## Pre-fill Rules
 
