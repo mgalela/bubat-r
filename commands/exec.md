@@ -72,21 +72,22 @@ Tanpa phase file, potong dulu section phase dari plan file: `awk '/^## Phase <X>
    - Ukuran phase: hitung item task di section Tasks (cukup hitung, jangan baca isinya). Lebih dari 10 (lihat [`plan.md`](./plan.md#phase-size-limit)): peringatkan user, sarankan dipecah, tunggu keputusan.
    - Test plan: header `**Test plan:**` berisi path → file harus ada. Tidak ada: berhenti, laporkan. Header tabel `## Status TC` harus `| TC | Phase | Status | Tipe | Sumber | Bukti | SHA |`; urutan lain (format lama): berhenti, karena awk akan salah baca dan verifier bisa terlewat. Tawarkan memindahkan kolom `Status` ke posisi 3. Header `off — <alasan>` → jalan tanpa verifier. Header tidak ada sama sekali (plan lama) dan plan bersumber ADR: tanya user — generate dulu dengan `bubat-r test-plan <plan-id>`, atau jalan tanpa verifier.
    - Gates on: jalankan `environment.requires` — `for: test` selalu, `for: integration` kalau daftar eksekusi memuat phase `Gate: integration`. Gagal: berhenti sebelum spawn apa pun, laporkan prasyarat mana. Jangan mematikan proses atau container untuk meloloskannya.
+   - Daftar eksekusi memuat phase `Gate: integration`: lakukan [Run dengan Tulisan Permanen](#run-dengan-tulisan-permanen) sebelum phase pertama. Itu berlaku juga bila `quality-gates.yaml` tidak punya `environment.external_writes` (format lama): kosongnya field bukan bukti tidak ada tulisan.
    - Verify `final` dan ada phase `✅ merged` sementara test plan belum `✔ pass`: peringatkan user (phase sudah di-merge sebelum verifikasi final), lanjut.
 3. Untuk setiap phase, urut sesuai dependency:
-   a. Siapkan branch plan (lihat [Branch](#branch)), tandai `🚧 in progress` di tabel `Phase status`, [commit dokumen](#state-plan), lalu catat `PRE=$(git rev-parse HEAD)` dan, kalau gates on, `sha256sum ${BUBATR_HOME}/quality-gates.yaml`.
+   a. Siapkan branch plan (lihat [Branch](#branch)). Ada item `**Issue ke phase <X>.**` di `## Di luar cakupan` test plan yang menunjuk phase ini: tampilkan semuanya ke user sebelum spawn (satu pesan, semua item) dan tanyakan per item: jadikan task + TC di phase ini ([Sisip Pekerjaan](#sisip-pekerjaan)), tetap issue, atau pindah ke phase lain. Tanpa jawaban "jadikan task", item hanya tersampaikan lewat `Baca dulu` dan **tidak** akan dikerjakan; katakan itu ke user. Lalu tandai `🚧 in progress` di tabel `Phase status`, [commit dokumen](#state-plan), lalu catat `PRE=$(git rev-parse HEAD)` dan, kalau gates on, `sha256sum ${BUBATR_HOME}/quality-gates.yaml`.
    b. Spawn satu builder subagent dengan [Prompt Subagent](#prompt-subagent), `model` / `effort` builder dari header. Tunggu sampai selesai. Jika lapor `BLOCKED` dengan baris `TC-xx:` dan belum ada commit kode: ikuti [Pre-flight TC](#pre-flight-tc), lalu tunggu lagi. Jika lapor `PARTIAL`: ikuti [Resume](#resume) dulu, baru lanjut ke c.
    c. Verifikasi laporan, jangan percaya begitu saja: branch aktif = branch plan (`git branch --show-current`), commit SHA baru di branch ini (`git log --format=%H $PRE..HEAD` memuatnya), tidak ada commit yang mencampur kode dan `${BUBATR_HOME}` (`git log --name-only --format=%h $PRE..HEAD`; commit dokumen milik koordinator boleh ada saat [Resume](#resume), asal hanya berisi dokumen), `git status` bersih di luar `${BUBATR_HOME}`, tidak ada `- [ ]` tersisa di section Tasks dan Acceptance phase itu, `git worktree list` tidak bertambah, lalu [Cek Anti-Akal](#cek-anti-akal).
    d. Test plan on:
       - jalankan [TC cek](#tc-cek) milik phase ini;
       - Verify `phase` dan phase punya TC `unit` / `integration` / `statis`: jalankan [Verifier](#verifier) untuk TC itu;
       - Verify `final`: verifier tidak dijalankan di sini, TC `unit` / `integration` / `statis` tetap `⏳ pending` sampai step 5.
-   e. Update status phase ke `✔ done` + SHA + tanggal di tabel `Phase status`, header `**Status:**` / `**Commit SHA:**` phase, dan tabel `Detail Plans` (jika ada). `✅ merged` hanya jika sudah benar-benar merge.
+   e. Update status phase ke `✔ done` + SHA + tanggal di tabel `Phase status`, header `**Status:**` / `**Commit SHA:**` phase, dan tabel `Detail Plans` (jika ada). `✅ merged` hanya jika sudah benar-benar merge. Isi juga angka di baris plan pada `STAGES/A/00-workflow-status.md` (rentang phase `✔`, sisanya `⏳`).
    f. [Commit dokumen](#state-plan) hasil phase di branch plan.
 4. Ada [temuan di luar TC](#temuan-di-luar-tc): terapkan rekomendasinya. Hanya temuan "perbaiki sekarang" yang ditanyakan ke user; sisanya dicatat otomatis dan exec lanjut ke phase berikutnya (kecuali [Kondisi Berhenti](#kondisi-berhenti)).
 5. Kalau semua phase plan sudah `✔ done` / `✅ merged`:
    - Verify `final`: jalankan [Verifier Final](#verifier-final).
-   - Sapu test plan — awk "seluruh TC yang belum PASS / WAIVED" harus kosong. Kosong: `**Execution status:** ✔ pass`. Tidak kosong: `❌ fail`, laporkan TC-nya. Jangan ubah status TC sendiri.
+   - Sapu test plan — awk "seluruh TC yang belum PASS / WAIVED" harus kosong. Kosong: `**Execution status:** ✔ pass`, dan header plan `**Status:**` ditulis `✔ done` (kecuali ada phase `✔ done` yang belum merge: tetap, bukan `✅ merged`). Tidak kosong: `❌ fail`, laporkan TC-nya. Jangan ubah status TC sendiri.
 6. Laporkan ke user: **paling atas** temuan `keamanan` run ini (lihat [Temuan di Luar TC](#temuan-di-luar-tc)), lalu tabel phase / status / SHA / token vs estimasi / durasi, ringkasan TC per phase (PASS / FAIL / BLOCKED / pending), tabel temuan yang dicatat otomatis (temuan, label, rekomendasi, tujuan; user boleh mengubah keputusannya), command untuk melanjutkan, nama branch plan beserta SHA commit dokumen terakhir tiap phase (titik merge), dan perubahan yang belum di-commit kalau ada. Verify `final` dan test plan belum `✔ pass`: ingatkan jangan merge phase dulu.
 
 Phase dianggap **selesai** (`✔ done`, memenuhi dependency phase berikutnya) jika semua task dan acceptance tercentang, gate hijau, sudah di-commit, dan TC milik phase itu `PASS` (atau `WAIVED` oleh user): semua TC kalau Verify `phase`, hanya TC `cek` kalau Verify `final`.
@@ -163,6 +164,7 @@ Aturan:
   hapus test, termasuk skip lewat helper. Pengecualian hanya yang tertulis eksplisit di task.
   Koordinator memeriksa diff. Test yang terpaksa skip di mode tertentu: sebut di Findings.
 - Command gate tidak boleh meninggalkan file di working tree (profile coverage, report).
+- Test yang memakai database nyata (termasuk mutation check) jangan diputus di tengah (`timeout`, kill): sisa schema / data membuat run berikutnya gagal. Run panjang: pecah per package, jangan dibatasi `timeout`. Setelah run, periksa tidak ada schema / tabel sisa milik test; kalau ada, laporkan, jangan dihapus sendiri.
 - Gate task `bukti TC-xx`: test harus benar-benar jalan. Ter-skip (mis. butuh DB nyata tapi
   dijalankan mode mock) atau 0 test jalan = gate gagal; pakai env / mode yang menjalankannya.
   Tidak bisa dijalankan di lingkungan ini: BLOCKED, jangan dianggap lulus.
@@ -309,6 +311,7 @@ Aturan:
 - DILARANG mengubah kode, test, config, atau dokumen plan. Dilarang commit. Satu-satunya file
   yang boleh kamu ubah: test plan <path TP>, hanya bagian yang disebut di bawah.
 - Command tidak boleh meninggalkan file di working tree.
+- Test yang memakai database nyata (termasuk mutation check) jangan diputus di tengah (`timeout`, kill); setelah run, periksa tidak ada schema / tabel sisa milik test dan laporkan kalau ada (jangan dihapus sendiri).
 - Batasan lingkungan (wajib dipatuhi):
   <environment.constraints, satu baris per item, atau ->
 - Standar penilaian: section `## Standar Bukti` di <path absolut test-plan.md> (level bukti,
@@ -376,7 +379,7 @@ TC `PASS` tidak berarti phase tanpa celah. Temuan `Di luar TC` dari verifier, at
 
 Lalu, sebelum phase berikutnya:
 
-- **Rekomendasi issue: dicatat otomatis, tanpa bertanya.** Tulis di `## Di luar cakupan` test plan: item diawali `**Issue.**` (atau `**Issue ke phase <Y>.**` bila ada phase pending tujuan), sumber `verifier <X>` / `builder <X>` + tanggal + label, alasan `otomatis: rekomendasi #<n>`. Phase tujuan hanya diberi baris [`**Baca dulu:**`](#petunjuk-antar-phase); jangan tambah task tanpa user. Exec lanjut.
+- **Rekomendasi issue: dicatat otomatis, tanpa bertanya** (kalau tujuannya phase pending, user ditanya saat phase itu mulai, lihat step 3a). Tulis di `## Di luar cakupan` test plan: item diawali `**Issue.**` (atau `**Issue ke phase <Y>.**` bila ada phase pending tujuan), sumber `verifier <X>` / `builder <X>` + tanggal + label, alasan `otomatis: rekomendasi #<n>`. Phase tujuan hanya diberi baris [`**Baca dulu:**`](#petunjuk-antar-phase); jangan tambah task tanpa user. Exec lanjut.
 - **Rekomendasi perbaiki sekarang (baris 5, atau baris 4 tanpa phase tujuan): tanyakan ke user**, semua temuan itu dari phase ini sekaligus, satu pilihan per temuan, rekomendasi ditandai:
   1. perbaiki sekarang — masuk [Putaran Temuan](#putaran-temuan);
   2. jadikan issue — dicatat seperti di atas, alasan = keputusan user;
@@ -432,6 +435,29 @@ TC yang sudah `PASS` sebelum putaran, dan file test-nya tidak berubah di putaran
 6. Jalankan dengan output ke `$TMPDIR`, baca `tail`. Exit 0 dan output tidak menunjukkan 0 test jalan (`no tests to run`, `No test files found`, `0 passed`, skip) → `PASS`, SHA = `HEAD`, Bukti tetap, Deviation Log: `re-run koordinator, file test tidak berubah sejak <PRE_R>`. Exit non-0 → `FAIL`, Deviation Log dengan output (maksimal 5 baris), ikut aturan perbaikan di [Verifier](#verifier). Output meragukan → verifier.
 
 Re-run hanya menjaga TC lama dari regresi. Audit assertion dan mutation check tetap milik verifier untuk TC baru dan TC lama yang file test-nya disentuh.
+
+## Sisip Pekerjaan
+
+Keputusan user di tengah exec bisa menambah pekerjaan: phase baru, atau task + TC di phase yang ada (mis. [item `Issue ke phase`](#temuan-di-luar-tc) yang user pilih dikerjakan). Koordinator tidak menulis TC sendiri.
+
+1. Catat keputusan di plan (`Keputusan lanjutan`, bernomor, bertanggal) dan commit dokumen.
+2. **Phase baru:** sisipkan huruf, huruf sesudahnya naik satu. Satu skrip, **satu lintasan** (regex dengan fungsi pengganti; jangan dua `sed` berurutan, itu menggeser dua kali), mencakup: heading dan header `**Phase:**` / `**Depends on:**` phase file (ganti nama file lewat `git mv` dari huruf terakhir), tabel `Phase status`, `Detail Plans`, `Depends on` di tabel, rentang `A–<huruf>`, baris `**Baca dulu:**` / `Phase <huruf>` di phase pending, kolom `Phase` dan header `**Phase:**` TC pending di test plan, item `Issue ke phase <huruf>`, `00-workflow-status.md`. Yang **tidak** diubah: Results / Findings phase `✔ done`, Deviation Log, dan teks keputusan lama (tambahkan satu baris pemetaan huruf lama → baru di `Keputusan lanjutan`). Selesai: `git diff` dibaca sekali, tabel `Phase status` dan `Depends on` dicek manual, commit sendiri.
+3. Buat phase file dengan `Summary` dan `Planned changes` saja (tanpa Tasks), `Depends on` terisi.
+4. **TC baru:** spawn penulis TC (subagent baru, `model` dan `effort` penulis TC dari header plan) dengan [Prompt Penulis TC](./test-plan.md#prompt-penulis-tc) yang dibatasi satu phase atau satu keputusan, plus: penomoran mulai dari TC terakhir + 1, baca `Keputusan lanjutan`, dan baris `PERTANYAAN: ...` untuk kebijakan yang belum diputuskan (jangan mengarang). Penulis menulis hasilnya ke file di scratchpad (bukan ke test plan); koordinator menyalinnya tanpa mengetik ulang. Penulis tidak membaca `Executed changes` / `Results` / `Findings` / `Notes` phase lain.
+5. Semua `PERTANYAAN` ditanyakan ke user sekaligus; jawabannya dikirim ke penulis (lanjutkan dengan `SendMessage`) supaya TC final.
+6. Koordinator memasang: baris `## Status TC`, section TC, baris `## Di luar cakupan`, `**Test cases:**` di phase file, task `bukti TC-xx` (satu per file test, gate command lengkap). Batas task / TC per phase berlaku; lewat batas: pecah jadi phase lagi, jangan dipadatkan.
+7. Task + TC tambahan di phase yang sudah `✔ done` = [Putaran Temuan](#putaran-temuan) (batas satu putaran per phase berlaku; sisanya issue).
+
+## Run dengan Tulisan Permanen
+
+Berlaku untuk phase yang menjalankan `integration.up` / `test` (atau command lain) yang menulis permanen di luar mesin ini: ledger, tenant, antrean, layanan bersama, staging. Cara tahu: `environment.external_writes`; kalau kosong atau tidak ada, baca script `up` / `test` dan spec-nya sendiri (tujuan endpoint, tunnel `127.0.0.1` yang diteruskan, kontainer `*-stag_*`). Tulisan ke staging yang tidak bisa dihapus = tulisan permanen.
+
+1. Sebelum spawn builder phase itu: ke user, satu pesan, tulis apa yang ditulis, ke mana, dan bahwa tidak bisa dihapus; minta izin eksplisit untuk run ini beserta **batas jumlah `up`** dan jumlah `test` penuh. Tanpa izin: phase tidak jalan, tetap `⏳ pending`.
+2. Izin dan batas dituliskan ke prompt builder (`Tulisan permanen di luar mesin`). Builder tidak boleh menyalakan `up` kedua; butuh lagi: `down`, `BLOCKED`, koordinator bertanya.
+3. Builder wajib **pre-flight sebelum `up` pertama**: baca kode (tanpa menulis ke luar mesin) dan periksa bahwa seed, fixture, template, dan asersi spec lama tidak usang terhadap perubahan plan dan base, supaya run mahal tidak terbuang untuk kegagalan yang bisa dilihat dari kode. Temuan yang butuh izin tambahan (akses baca ke DB staging, tulisan tambahan, perubahan seed / asersi): BLOCKED sebelum `up`, koordinator bertanya, user memutuskan.
+4. Profil P4 mewajibkan verifier menjalankan ulang `up` / `test`; itu menggandakan tulisan permanen. Koordinator menanyakan ke user: verifier menjalankan sendiri (dalam batas `up`), atau mengaudit test + `### Results` builder tanpa run (catat di Deviation Log TC: `diaudit tanpa run ulang, keputusan user <tanggal>`; Results wajib memuat SHA yang diuji, pass / fail / skip, dan nama test tiap TC). Tanpa jawaban: verifier tidak menyalakan deployment.
+5. Koordinator yang menyalakan prasyarat jaringan (mis. tunnel) hanya atas permintaan user, loopback saja, dan mematikannya setelah phase.
+6. Kegagalan yang bukan akibat plan (seed usang, cacat produksi lama): jangan diperbaiki diam-diam; seed / fixture / asersi usang diperbaiki hanya dengan izin user, cacat produksi dicatat sebagai temuan (`lama`, `keamanan` bila uang / data).
 
 ## Petunjuk Antar Phase
 

@@ -57,6 +57,8 @@ Section `environment` memuat hal yang tidak bisa ditebak subagent dari kode. Dii
 
 Periksa **tujuan** tiap endpoint yang dipakai `up` / `test` (baca script, env, proxy, tunnel, port-forward). Alamat `127.0.0.1` yang diteruskan ke staging adalah staging.
 
+`external_writes` kosong atau section `environment` tidak ada (config lama) **bukan** bukti tidak ada tulisan permanen: periksa sendiri, dan `exec` memperlakukannya seperti [Run dengan Tulisan Permanen](./exec.md#run-dengan-tulisan-permanen). Isi field ini saat config dibuat atau diperbarui, termasuk apa yang spec / seed tulis (bukan hanya `up`), dan database staging yang dibaca test.
+
 ### Repo tanpa config linter
 
 Tawarkan template dari `${BUBATR_HOME}/templates/lint/`; salin hanya kalau user setuju, sebelum baseline diukur:

@@ -39,7 +39,7 @@ Penulis test plan **boleh** membaca:
 - plan: header, `## Goal`, `### Inventory being replaced / added`, `### Explicit non-goals`, `## Risk callouts`, `## Quality gates` (untuk tahu gates on / off), tabel `Phase status`, dan per phase hanya judul, `Depends on`, `### Summary`, `### Planned changes`
 - kode: signature, contract, dan test yang sudah ada pada symbol di Inventory / Planned changes
 
-**Dilarang** membaca `### Tasks` dan `### Acceptance` plan saat menurunkan TC. Itu jalan pikir builder; kalau ikut dibaca, test plan jadi salinan plan.
+**Dilarang** membaca `### Tasks`, `### Acceptance`, `### Executed changes`, `### Results`, `### Findings`, dan `### Notes` plan saat menurunkan TC. Itu jalan pikir builder; kalau ikut dibaca, test plan jadi salinan plan.
 
 Saat dipanggil dari `bubat-r plan`, derivasi dijalankan oleh **subagent dengan context baru** (lihat [Protocol](#protocol) step 3), karena sesi `plan` baru saja menulis task.
 
@@ -143,6 +143,8 @@ Satu TC boleh butuh lebih dari satu level. Pilih level terendah yang tetap gagal
 - Kasus negatif di Expected: minimal satu mutasi menyasarnya.
 - Symbol yang belum ada (dibuat phase itu): sebut perannya, mis. "guard status di route start dicabut".
 
+Test yang memakai database nyata jangan diputus di tengah (`timeout`, kill): schema / data sisa membuat run berikutnya gagal. Setelah run, periksa tidak ada sisa milik test dan laporkan kalau ada.
+
 Cara menjalankan (builder dan verifier sama): salin repo ke direktori sementara di luar working tree (`cp`, bukan worktree), seperlunya untuk build / test package itu; dependency besar (`node_modules`, vendor, cache build) di-symlink. Ubah kode di salinan, jalankan test bukti, hapus salinan. **Jangan** mutasi di working tree.
 
 ### Kriteria umum
@@ -198,9 +200,10 @@ Aturan:
   Migration Plan); plan (header, Goal, Inventory, non-goals, Risk callouts, Quality gates,
   tabel Phase status, dan per phase hanya judul, Depends on, Summary, Planned changes);
   kode pada symbol di Inventory / Planned changes.
-- DILARANG membaca `### Tasks` dan `### Acceptance` plan. Jangan buka file plan / phase
+- DILARANG membaca `### Tasks`, `### Acceptance`, `### Executed changes`, `### Results`, `### Findings`, dan `### Notes` plan. Jangan buka file plan / phase
   langsung (Read, cat); baca hanya lewat filter ini:
-  `awk '/^### (Tasks|Acceptance)/{s=1;next} /^##/{s=0} !s' <file>`
+  `awk '/^### (Tasks|Acceptance|Executed changes|Results|Findings|Notes)/{s=1;next} /^##/{s=0} !s' <file>`
+  (Executed changes / Results / Findings / Notes ikut disembunyikan: isinya jalan pikir builder dan hasil run, bukan spesifikasi.)
 - Tujuanmu menemukan perilaku yang bisa salah, bukan meringkas plan. Utamakan kasus negatif,
   kasus tepi, dan ekuivalensi perilaku lama vs baru.
 - Tiap risk callout dan tiap poin Keputusan: minimal satu TC, atau masuk Di luar cakupan
@@ -215,6 +218,8 @@ Aturan:
 - TC tipe cek wajib punya baris **Command:** dan **Expect:** sesuai format di file command itu,
   dan path di Command sudah kamu periksa keberadaannya.
 - Petakan tiap TC ke satu phase sesuai aturan Pemetaan ke Phase.
+- Perilaku yang tidak bisa ditentukan dari ADR / keputusan / kode: jangan mengarang Expected. Tulis baris terpisah `PERTANYAAN: <apa> — usul: <jawaban>` setelah dua section.
+- Dipanggil untuk satu phase atau keputusan tambahan (lihat [`exec.md` › Sisip Pekerjaan](./exec.md#sisip-pekerjaan)): hanya itu yang ditulis; penomoran dan format ikut test plan yang ada.
 
 Jawaban akhir: isi dua section itu saja, lalu satu baris ringkasan jumlah TC per phase.
 ```
