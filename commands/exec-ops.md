@@ -2,41 +2,27 @@
 
 Companion [`exec.md`](./exec.md): langkah mekanis koordinator, putaran, dan temuan.
 
-## Cek Mekanis
+## Script
 
-Isi phase / test plan hanya disentuh lewat awk ini dan [TC cek](#tc-cek), tanpa membaca isinya. Tanpa phase file: `awk '/^## Phase <X>( |$)/{p=1;print;next} /^## /{p=0} p' <plan-file> | …` (ganti `<phase-file>` dengan `-`).
+`exec.sh` = `bash ${BUBATR_HOME}/commands/exec.sh`, dijalankan dari repo target; `<plan>` = path plan. Isi phase / test plan hanya disentuh lewat script ini, tanpa membaca isinya.
 
-```bash
-# jumlah task
-awk '/^### Tasks/{f=1;next} /^### /{f=0} f' <phase-file> | grep -c '^- \['
-# checkbox tersisa di Tasks + Acceptance
-awk '/^### (Tasks|Acceptance)/{f=1;next} /^### /{f=0} f' <phase-file> | grep -c '^- \[ \]'
-# seluruh TC yang belum PASS / WAIVED
-awk -F'|' '/^## Status TC/{f=1;next} /^## /{f=0} f && $2 ~ /TC-/ && $4 !~ /PASS|WAIVED/ {print $2 $3 $4}' <tp-file>
-# TC phase <X> belum PASS / WAIVED, per tipe (t=cek | unit|integration|statis | .* semua; kosong = lulus)
-awk -F'|' -v p=<X> -v t='<tipe-regex>' '/^## Status TC/{f=1;next} /^## /{f=0} f {gsub(/ /,"",$3); gsub(/ /,"",$5); if ($3==p && $5 ~ "^(" t ")$" && $4 !~ /PASS|WAIVED/) print $2}' <tp-file>
-# seluruh TC unit / integration / statis belum PASS / WAIVED (verifier final)
-awk -F'|' '/^## Status TC/{f=1;next} /^## /{f=0} f && $2 ~ /TC-/ {gsub(/ /,"",$5); if ($5 ~ /^(unit|integration|statis)$/ && $4 !~ /PASS|WAIVED/) print $2}' <tp-file>
-```
+| Subcommand | Isi | Exit ≠ 0 |
+|---|---|---|
+| `start <plan> <X> [--lanjut]` | cek tree / jumlah task / `Issue ke phase`, tandai `🚧`, commit dokumen, catat `PRE`, hash `quality-gates.yaml`, jumlah worktree | 2 tree kotor · 3 butuh keputusan |
+| `base <plan> <X>` | catat `PRE` baru = `HEAD` (putaran temuan) | |
+| `check <plan> <X> [--pre SHA]` | branch, commit campur, tree, checkbox, worktree, anti-akal, protected, hash; cetak commit, `POST`, `TC verifier`, `Command` / `Expect` TC `cek` | 1 `CHECK FAIL` |
+| `verified <plan> <X> [TC...]` | `HEAD` = `POST`, tree, worktree, TC phase (atau yang disebut) sudah `PASS` / `WAIVED` | 1 |
+| `done <plan> <X> [--token n] [--durasi n] [file...]` | tolak kalau checkbox / TC tersisa; stempel `✔ done`, commit dokumen | 1 |
+| `doc <plan> "<message>" [file...]` | commit dokumen | |
+| `sisa <plan>` | tabel `Phase status`, TC belum lulus, item `**Keamanan.**` | |
 
 ## Cek Anti-Akal
 
-Selalu, gates on maupun off. Hasil tidak kosong yang tidak disebut eksplisit di task ([pengecualian](./plan-gates.md#anti-akal)) = verifikasi gagal. Helper bernama samar (mis. `skipSpaces(`): baca definisinya saja; tidak memanggil skip framework test = bukan temuan. Skip sah (mis. butuh DB nyata) tetap butuh persetujuan user, dicatat di Findings.
-
-```bash
-# <home> = ${BUBATR_HOME} relatif terhadap root repo
-git diff $PRE..HEAD -- . ':(exclude)<home>' | grep -nE '^\+.*(nolint|eslint-disable|noqa|#\[allow|rubocop:disable|shellcheck disable|@ts-ignore|@ts-expect-error|@ts-nocheck|type: *ignore|pragma: *no cover|istanbul ignore|c8 ignore|v8 ignore|t\.Skip|\.skip\(|\.only\(|\bxit\(|\bxdescribe\(|pytest\.mark\.(skip|xfail)|@Disabled|@Ignore)'
-# skip lewat helper, hanya file test
-git diff $PRE..HEAD -- ':(glob)**/*_test.*' ':(glob)**/*.test.*' ':(glob)**/*.spec.*' ':(glob)**/test_*.py' ':(glob)**/tests/**' ':(exclude)<home>' | grep -nE '^\+.*\b[A-Za-z_]*[Ss]kip[A-Za-z_]*\(' | grep -vE ':\+[[:space:]]*(func|def|(async )?function) '
-# file protected berubah (quality-gates.yaml › protected; gates off: config linter / coverage repo)
-git diff --name-only $PRE..HEAD -- <protected...>
-# gates on: hash sama dengan step 3a
-sha256sum ${BUBATR_HOME}/quality-gates.yaml
-```
+`exec.sh check` menjalankannya selalu, gates on maupun off: suppression / skip baru di diff (termasuk skip lewat helper di file test), file `protected` berubah, `quality-gates.yaml` berubah. Hit yang tidak disebut eksplisit di task ([pengecualian](./plan-gates.md#anti-akal)) = verifikasi gagal. Helper bernama samar (mis. `skipSpaces(`): baca definisinya saja; tidak memanggil skip framework test = bukan temuan. Skip sah (mis. butuh DB nyata) tetap butuh persetujuan user, dicatat di Findings. Gates off: cek manual config linter / coverage repo yang berubah.
 
 ## TC cek
 
-TC `cek` dijalankan koordinator sendiri, tanpa subagent, di tiap phase yang punya (Verify `phase` maupun `final`). Yang dibaca hanya: `awk '/^### TC-<n>:/{f=1;next} /^##/{f=0} f && /^\*\*(Command|Expect):\*\*/' <tp-file>`.
+TC `cek` dijalankan koordinator sendiri, tanpa subagent, di tiap phase yang punya. Yang dibaca hanya baris `Command` / `Expect` dari output `exec.sh check`. Beberapa TC boleh dijalankan dalam satu call.
 
 1. Command harus read-only (grep, `go list`, `git ls-files`, query skema tanpa tulis). Menulis file, menyalakan container, atau pakai jaringan: jangan jalankan, `BLOCKED`, catat di Deviation Log.
 2. Jalankan, bandingkan dengan `**Expect:**` (`empty` / `exit 0` / `exit <n>` / `contains \`<teks>\``).
@@ -44,7 +30,7 @@ TC `cek` dijalankan koordinator sendiri, tanpa subagent, di tiap phase yang puny
 
 ## Pemakaian
 
-Kolom `Token` / `Durasi` di `Phase status` diisi koordinator dari laporan pemakaian **semua** subagent phase itu (builder, resume, verifier, putaran perbaikan / temuan), ditambahkan lintas sesi. Subagent yang lapor lebih dari sekali: token angka terakhir (kumulatif), durasi dijumlahkan (per laporan). Format `NNNk`, `NNm` / `Nj NNm` (durasi subagent, bukan tunggu user). Tulis tiap [commit dokumen](./exec.md#state-plan) sesudah subagent selesai. Host tidak melapor: `—`, jangan menebak. Verifier final: satu baris `Verifier final: <token>, <durasi>` di bawah tabel. Plan lama: tambah kolom `Est. token | Token | Durasi` di kanan, baris lama `—`.
+Kolom `Token` / `Durasi` di `Phase status` diisi koordinator dari laporan pemakaian **semua** subagent phase itu (builder, resume, verifier, putaran perbaikan / temuan), ditambahkan lintas sesi. Subagent yang lapor lebih dari sekali: token angka terakhir (kumulatif), durasi dijumlahkan (per laporan). Format `NNNk`, `NNm` / `Nj NNm` (durasi subagent, bukan tunggu user). Tulis lewat `exec.sh done --token --durasi`; phase yang belum selesai: edit kolomnya sebelum `exec.sh doc`. Host tidak melapor: `—`, jangan menebak. Plan lama: tambah kolom `Est. token | Token | Durasi` di kanan, baris lama `—`.
 
 ## Temuan di Luar TC
 
@@ -69,7 +55,7 @@ Temuan `Di luar TC` verifier, atau cacat nyata dari builder, wajib tercatat. Set
 1. Test plan: TC baru per temuan (`Sumber: verifier <X>`, baris `## Status TC` + section `### TC-xx`). Expected = perilaku yang bisa dibuktikan; kata mutlak hanya kalau tanpa pengecualian. `unit` wajib `**Level bukti:**` dan `**Mutasi:**` (`integration`: Mutasi boleh `-`) ([Standar Bukti](./test-plan.md#standar-bukti)); `celah-test` dari mutasi verifier → mutasi itu masuk `**Mutasi:**`.
 2. Semua TC phase ini kembali `⏳ pending` (termasuk yang `PASS`). Deviation Log `Putaran temuan <X>`: TC baru + keputusan user.
 3. Phase file: task `- [ ] … — bukti TC-xx`, TC di `**Test cases:**`, kosongkan checkbox `### Acceptance`, status `🚧 in progress` (juga di tabel plan).
-4. [Commit dokumen](./exec.md#state-plan), catat `PRE` baru (= `PRE_R`), [lanjutkan builder](#lanjutkan-subagent) (terpaksa spawn baru: [Prompt Builder](./exec-builder.md#prompt-builder) + pesan sama). Commit message `refactor(<slug>): phase <X> — temuan <TC-ID, ...>`; temuan `lama` yang layak dibawa ke base: commit tersendiri.
+4. [Commit dokumen](./exec.md#state-plan), `exec.sh base` (= `PRE_R`), [lanjutkan builder](#lanjutkan-subagent) (terpaksa spawn baru: [Prompt Builder](./exec-builder.md#prompt-builder) + pesan sama). Commit message `refactor(<slug>): phase <X> — temuan <TC-ID, ...>`; temuan `lama` yang layak dibawa ke base: commit tersendiri.
 
    ```text
    Putaran temuan. Phase ini sudah pernah selesai dan dibuka lagi atas keputusan user.
@@ -79,7 +65,7 @@ Temuan `Di luar TC` verifier, atau cacat nyata dari builder, wajib tercatat. Set
    Celah sejenis di luar task: jangan diperbaiki, tulis di Findings.
    ```
 
-5. Step 3c, [TC cek](#tc-cek) semua TC `cek` phase ini, [Re-run TC Lama](#re-run-tc-lama) untuk TC lama, lalu [Verifier](./exec-verifier.md#verifier) (dilanjutkan, base `PRE_R`) untuk TC baru + yang tidak lolos re-run. Verify `final`: verifier tetap di akhir. `FAIL`: aturan perbaikan Verifier. Lulus: `✔ done` lagi.
+5. `exec.sh check`, [TC cek](#tc-cek) semua TC `cek` phase ini, [Re-run TC Lama](#re-run-tc-lama) untuk TC lama, lalu [Verifier](./exec-verifier.md#verifier) (dilanjutkan, base `PRE_R`) untuk TC baru + yang tidak lolos re-run. `FAIL`: aturan perbaikan Verifier. Lulus: `✔ done` lagi.
 
 TC phase sebelumnya tidak diverifikasi ulang (dijaga test suite di Acceptance); diff putaran menyentuh kode phase sebelumnya: sebut di laporan akhir.
 

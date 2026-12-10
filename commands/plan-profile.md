@@ -1,5 +1,5 @@
 # bubat-r plan — profil
-- Companion ke [`commands/plan.md`](./plan.md). `plan` menilai profil risiko tiap plan, lalu otomatis memilih lingkup test plan, mode verifikasi, dan effort subagent; `exec` hanya membaca header plan. Tujuan: biaya verifikasi sebanding harga cacat yang lolos (rename package tidak perlu verifier per phase; cutover data perlu).
+- Companion ke [`commands/plan.md`](./plan.md). `plan` menilai profil risiko tiap plan, lalu otomatis memilih lingkup test plan dan effort subagent; `exec` hanya membaca header plan. Tujuan: biaya verifikasi sebanding harga cacat yang lolos (rename package tidak perlu verifier per phase; cutover data perlu).
 - **Prinsip:** otomasi boleh **menaikkan** pengamanan dan memilih verifikasi lebih murah, tapi **tidak boleh mematikan** quality gates / test plan (hanya flag user `--no-gates`, `--no-test-plan`). Ragu = berisiko: faktor tanpa bukti skor 1, tandai `asumsi`. Tiap skor wajib sebut bukti (section ADR, path, angka baseline).
 ## Faktor
 | Faktor | 0 | 1 | 2 | Bukti dari |
@@ -25,13 +25,12 @@ Skor awal ≤ 1 dan tanpa floor: sebelum quality gates diterapkan, tanya user �
 |---|---|---|---|
 | Lingkup TC | Inventory (ekuivalensi + `cek`) dan Risk callout | penuh ([Derivasi TC](./test-plan.md#derivasi-tc)) | penuh |
 | Batas TC `unit` / `integration` / `statis` per phase kerja | 3 | 5 | 5 |
-| Verify | `final` | `final` bila ≤ 3 phase kerja, selain itu `phase` | `phase` |
 | Effort penulis TC · builder · verifier | medium · medium · medium | high · medium · medium | high · medium · high |
 | Integration oleh verifier | audit test + Results `Gate: integration` di SHA sama, tanpa up ulang | sama P2 | up / test / down ulang |
 
 - TC `cek` tidak dihitung batas, tanpa subagent: koordinator `exec` menjalankan ([`exec.md` › TC cek](./exec-ops.md#tc-cek)). Batas terlampaui → prioritas Risk callout, lalu negatif; sisanya `## Di luar cakupan`, alasan `batas profil <Px>`. TC dari [temuan di luar TC](./exec-ops.md#temuan-di-luar-tc) tidak dihitung.
 - Model semua subagent: header `**Model:**`, default `sonnet`; `plan` tidak memilih model lain sendiri, user boleh ubah.
-- **Verify** `phase`: verifier setelah tiap phase ber-TC `unit` / `integration` / `statis`; phase `✔ done` bila TC-nya `PASS`. `final`: tanpa verifier per phase (`cek` tetap per phase oleh koordinator); setelah phase terakhir, verifier periksa semua TC sekaligus; jangan merge phase sebelum test plan `✔ pass`. Lebih murah, tapi cacat awal ketahuan di akhir. `off`: test plan off, tanpa verifier.
+- **Verify** (semua profil): `phase` = verifier setelah tiap phase ber-TC `unit` / `integration` / `statis`; phase `✔ done` bila TC-nya `PASS`. `off`: test plan off, tanpa verifier. Tidak ada verifikasi akhir terpisah: phase `Gate:` hanya membuktikan lint / coverage / integration, bukan assertion test terhadap Expected.
 - Profil tidak mengubah effort sesi `plan`; jangan sarankan plan ulang karena effort (kedalaman ditangani effort penulis TC / verifier).
 
 ## Override

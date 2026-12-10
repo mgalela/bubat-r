@@ -4,7 +4,7 @@ Generate refactor plan dari ADR, format mengikuti refactor tasklist project targ
 
 - **Quality gates:** tiap plan wajib gate lint, coverage, integration — [`plan-gates.md`](./plan-gates.md), baca sebelum menulis plan.
 - **Test plan:** plan dari ADR selalu dibuat bersama test plan independen — [`test-plan.md`](./test-plan.md). Gates: *seberapa banyak* dites; test plan: *perilaku apa* terbukti.
-- **Profil:** risiko P2 / P3 / P4 memilih lingkup test plan, mode verify, effort subagent `exec` — [`plan-profile.md`](./plan-profile.md).
+- **Profil:** risiko P2 / P3 / P4 memilih lingkup test plan dan effort subagent `exec` — [`plan-profile.md`](./plan-profile.md).
 
 ## Intent
 
@@ -38,10 +38,10 @@ Alasan opt-out kosong → tanya user.
 9. Phase A selalu additive (schema / stub / DAO). Phase A ADR bukan additive → note di task: `⚠️ Pastikan phase ini additive — jangan cutover di Phase A.`
 10. Terapkan [quality gates](./plan-gates.md) (config, baseline, tiga lapis, phase `Gate:`). Hitung **skor profil final** (+ coverage baseline), tulis `## Profil` dan header `**Profil:**` / `**Verify:**` / `**Model:**` / `**Effort:**` ([output](./plan-profile.md#output-di-plan)).
 11. Buat test plan: Protocol [`test-plan.md`](./test-plan.md) terhadap plan ini, lingkup TC + effort penulis TC sesuai profil. Derivasi oleh subagent context baru; TC dipetakan ke phase, task penulisan test ditambahkan.
-12. Enforce [Task Granularity](#task-granularity-rules) dan [Phase Size Limit](#phase-size-limit). Huruf phase berubah → kolom `Phase` dan header TC test plan ikut. P3: tentukan ulang `**Verify:**` dari jumlah phase kerja setelah pecah (≤ 3 → `final`, lebih → `phase`).
+12. Enforce [Task Granularity](#task-granularity-rules) dan [Phase Size Limit](#phase-size-limit). Huruf phase berubah → kolom `Phase` dan header TC test plan ikut.
 13. `${BUBATR_HOME}/STAGES/A/00-workflow-status.md` › `## Active Refactoring Cycles`, baris ADR: kolom Plan = path plan, Test Plan = path TP (atau `off`).
 14. Isi `## Detail Plans` sesuai [Auto Detail](#auto-detail), lalu `Est. token` ([Estimasi Token](#estimasi-token)).
-15. Laporkan: profil + skor, mode verify, jumlah phase, TC per tipe, hasil smoke-run integration, `external_writes`, total estimasi token.
+15. Laporkan: profil + skor, jumlah phase, TC per tipe, hasil smoke-run integration, `external_writes`, total estimasi token.
 
 ## Estimasi Token
 
@@ -53,7 +53,7 @@ verifier = 50k + 15k × jumlah TC unit / integration / statis    (0 kalau tidak 
 Est      = builder + verifier        dibulatkan ke 5k, ditulis ~NNNk
 ```
 
-- Verify `final`: per phase hanya `builder`, perkiraan verifier final di bawah tabel. Verify `off`: hanya `builder`.
+- Verify `off`: hanya `builder`.
 - Di bawah tabel: catatan kasar (kalibrasi satu project, satu putaran, tanpa sesi koordinator; phase dengan putaran perbaikan pernah 2–4×), dan dua total: `satu putaran` dan `dengan putaran temuan` (×1,7, dari satu sampel — sebut itu).
 - `Token` dan `Durasi` = `—`, diisi [`exec`](./exec-ops.md#pemakaian).
 

@@ -4,11 +4,11 @@ Companion [`exec.md`](./exec.md).
 
 ## Verifier
 
-Builder tidak membuktikan pekerjaannya sendiri. Verifier = subagent context baru (tanpa worktree, berurutan) yang membuktikan TC `unit` / `integration` / `statis` terhadap `HEAD`; tidak mengubah kode, tidak commit; `model` / `effort` dari header plan. Dipakai di Verify `phase` (setelah [step 3c](./exec.md#protocol-koordinator) dan TC cek lulus, untuk TC phase itu) dan Verify `final` ([Verifier Final](#verifier-final)).
+Builder tidak membuktikan pekerjaannya sendiri. Verifier = subagent context baru (tanpa worktree, berurutan) yang membuktikan TC `unit` / `integration` / `statis` terhadap `HEAD`; tidak mengubah kode, tidak commit; `model` / `effort` dari header plan. Dipakai di Verify `phase`: setelah [step 3c](./exec.md#protocol-koordinator) dan TC cek lulus, untuk TC phase itu.
 
-1. Catat `POST=$(git rev-parse HEAD)`, spawn verifier dengan [Prompt Verifier](#prompt-verifier).
-2. Setelah selesai cek: `git rev-parse HEAD` == `POST`, `git status` bersih di luar `${BUBATR_HOME}`, `git worktree list` tidak bertambah, awk TC terverifikasi tanpa sisa non-PASS / WAIVED. Verifier mengubah kode atau commit: verifikasi gagal, berhenti.
-3. Ada `FAIL` tanpa permintaan keputusan: **satu** putaran perbaikan. Catat `PRE_R=$(git rev-parse HEAD)`, [lanjutkan builder](./exec-ops.md#lanjutkan-subagent): `Putaran perbaikan. TC gagal: <TC-ID>. Baca Deviation Log test plan untuk baris TC itu, perbaiki kode / test, commit.` Ulangi step 3c (`PRE` sama) dan TC cek. TC yang tadi `PASS`: [Re-run TC Lama](./exec-ops.md#re-run-tc-lama) dengan `PRE_R`, sisanya plus TC gagal → [lanjutkan verifier](./exec-ops.md#lanjutkan-subagent) dengan base putaran `PRE_R`. Masih `FAIL`: berhenti, phase tetap `🚧 in progress`.
+1. `POST` dari output `exec.sh check`, spawn verifier dengan [Prompt Verifier](#prompt-verifier).
+2. Setelah selesai: `exec.sh verified <plan> <X>` (`HEAD` == `POST`, tree bersih, worktree tidak bertambah, TC phase tanpa sisa non-PASS / WAIVED). Verifier mengubah kode atau commit: verifikasi gagal, berhenti.
+3. Ada `FAIL` tanpa permintaan keputusan: **satu** putaran perbaikan. Catat `PRE_R=$(git rev-parse HEAD)`, [lanjutkan builder](./exec-ops.md#lanjutkan-subagent): `Putaran perbaikan. TC gagal: <TC-ID>. Baca Deviation Log test plan untuk baris TC itu, perbaiki kode / test, commit.` Ulangi `exec.sh check` (`PRE` sama, `POST` baru) dan TC cek. TC yang tadi `PASS`: [Re-run TC Lama](./exec-ops.md#re-run-tc-lama) dengan `PRE_R`, sisanya plus TC gagal → [lanjutkan verifier](./exec-ops.md#lanjutkan-subagent) dengan base putaran `PRE_R`. Masih `FAIL`: berhenti, phase tetap `🚧 in progress`.
 4. `BLOCKED` (butuh keputusan, deployment tidak bisa up, TC tidak bisa dibuktikan jujur): berhenti, laporkan. User memutuskan: perbaiki TC, perbaiki kode, atau `WAIVED` + alasan di Deviation Log.
 5. Semua `PASS` / `WAIVED`: lanjut. `**Execution status:**` test plan `⏳ pending` → `🚧 in progress`.
 
@@ -17,18 +17,10 @@ Builder tidak membuktikan pekerjaannya sendiri. Verifier = subagent context baru
 - Profil P4: verifier menjalankan ulang up / test / down sendiri.
 - Profil lain: TC `integration` milik phase `Gate: integration` yang ter-commit di `POST`: **jangan** nyalakan deployment lagi. Audit test-nya (assertion vs Expected) dan `### Results` phase itu (pass / fail / skip di SHA sama). Results tanpa SHA = `POST` atau tanpa test itu: jalankan ulang.
 
-### Verifier Final
-
-Setelah semua phase `✔ done` / `✅ merged` (selain `⏭`, [Tunda Phase](./exec.md#tunda-phase)), di branch plan (tanpa branch baru).
-
-1. Ambil semua TC `unit` / `integration` / `statis` yang belum PASS / WAIVED (awk di [Cek Mekanis](./exec-ops.md#cek-mekanis)). Batch maks 10 TC, urut huruf phase; satu verifier per batch, berurutan, `Phase` = `final`, `PRE` = base SHA plan (`**Baseline SHA:**` di `## Quality gates`, atau commit sebelum Phase A).
-2. Ada `FAIL`: satu putaran perbaikan, builder baru di branch aktif: [Prompt Builder](./exec-builder.md#prompt-builder) phase terakhir + `Putaran perbaikan final. TC gagal: <TC-ID>. Baca section TC itu dan Deviation Log di <path TP>, perbaiki kode / test di phase mana pun asalnya, commit dengan message refactor(<slug>): fix <TC-ID>.` Lalu step 3c (`PRE` = HEAD sebelum perbaikan, tanpa cek checkbox), TC cek semua phase, verifier ulang untuk TC gagal. Masih `FAIL` → berhenti.
-3. Lanjut sapu test plan ([Protocol Koordinator](./exec.md#protocol-koordinator) step 5).
-
 ### Prompt Verifier
 
 ```text
-Verifikasi TC <Phase X | final> dari test plan <path absolut TP>. Plan: <path plan>, phase: <path phase file / section, atau "semua phase">.
+Verifikasi TC Phase <X> dari test plan <path absolut TP>. Plan: <path plan>, phase: <path phase file / section>.
 Branch: <nama branch> (sudah aktif). Base: <PRE>. HEAD: <POST>. Profil: <Px>. TC: <TC-ID, ...>.
 <Hanya putaran perbaikan / temuan yang spawn verifier baru: "Putaran <perbaikan|temuan>. Base putaran: <PRE_R>." Selain itu hapus baris ini.>
 Batasan lingkungan (wajib): <environment.constraints, satu baris per item, atau ->
