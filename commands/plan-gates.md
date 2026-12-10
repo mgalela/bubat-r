@@ -11,7 +11,7 @@ Companion ke [`commands/plan.md`](./plan.md). Berlaku untuk **setiap** plan, kec
 
 ## Opt-out
 
-`bubat-r plan <adr-id> --no-gates "<alasan>"` atau `bubat-r plan --issues <path> --no-gates "<alasan>"`. Alasan kosong → tanya user. Header: `**Quality gates:** off — <alasan>`. Tanpa `## Quality gates`, tanpa tiga lapis, tanpa phase `Gate:`.
+`bubat-r plan <adr-id> --no-gates "<alasan>"`. Alasan kosong → tanya user. Header: `**Quality gates:** off — <alasan>`. Tanpa `## Quality gates`, tanpa tiga lapis, tanpa phase `Gate:`.
 
 ## Config
 
