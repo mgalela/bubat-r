@@ -44,7 +44,7 @@ TC `cek` dijalankan koordinator sendiri, tanpa subagent, di tiap phase yang puny
 
 ## Pemakaian
 
-Kolom `Token` / `Durasi` di `Phase status` diisi koordinator dari laporan pemakaian **semua** subagent phase itu (builder, resume, verifier, putaran perbaikan / temuan), ditambahkan lintas sesi. Subagent yang lapor lebih dari sekali: angka terakhir. Format `NNNk`, `NNm` / `Nj NNm` (durasi subagent, bukan tunggu user). Tulis tiap [commit dokumen](./exec.md#state-plan) sesudah subagent selesai. Host tidak melapor: `—`, jangan menebak. Verifier final: satu baris `Verifier final: <token>, <durasi>` di bawah tabel. Plan lama: tambah kolom `Est. token | Token | Durasi` di kanan, baris lama `—`.
+Kolom `Token` / `Durasi` di `Phase status` diisi koordinator dari laporan pemakaian **semua** subagent phase itu (builder, resume, verifier, putaran perbaikan / temuan), ditambahkan lintas sesi. Subagent yang lapor lebih dari sekali: token angka terakhir (kumulatif), durasi dijumlahkan (per laporan). Format `NNNk`, `NNm` / `Nj NNm` (durasi subagent, bukan tunggu user). Tulis tiap [commit dokumen](./exec.md#state-plan) sesudah subagent selesai. Host tidak melapor: `—`, jangan menebak. Verifier final: satu baris `Verifier final: <token>, <durasi>` di bawah tabel. Plan lama: tambah kolom `Est. token | Token | Durasi` di kanan, baris lama `—`.
 
 ## Temuan di Luar TC
 

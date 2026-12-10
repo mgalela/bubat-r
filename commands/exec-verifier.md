@@ -19,7 +19,7 @@ Builder tidak membuktikan pekerjaannya sendiri. Verifier = subagent context baru
 
 ### Verifier Final
 
-Setelah semua phase `✔ done` / `✅ merged`, di branch plan (tanpa branch baru).
+Setelah semua phase `✔ done` / `✅ merged` (selain `⏭`, [Tunda Phase](./exec.md#tunda-phase)), di branch plan (tanpa branch baru).
 
 1. Ambil semua TC `unit` / `integration` / `statis` yang belum PASS / WAIVED (awk di [Cek Mekanis](./exec-ops.md#cek-mekanis)). Batch maks 10 TC, urut huruf phase; satu verifier per batch, berurutan, `Phase` = `final`, `PRE` = base SHA plan (`**Baseline SHA:**` di `## Quality gates`, atau commit sebelum Phase A).
 2. Ada `FAIL`: satu putaran perbaikan, builder baru di branch aktif: [Prompt Builder](./exec-builder.md#prompt-builder) phase terakhir + `Putaran perbaikan final. TC gagal: <TC-ID>. Baca section TC itu dan Deviation Log di <path TP>, perbaiki kode / test di phase mana pun asalnya, commit dengan message refactor(<slug>): fix <TC-ID>.` Lalu step 3c (`PRE` = HEAD sebelum perbaikan, tanpa cek checkbox), TC cek semua phase, verifier ulang untuk TC gagal. Masih `FAIL` → berhenti.
@@ -36,7 +36,7 @@ Batasan lingkungan (wajib): <environment.constraints, satu baris per item, atau 
 Kamu verifier, bukan builder. Tujuanmu menemukan alasan TC TIDAK terpenuhi.
 - Tanpa git worktree, tanpa spawn subagent, tanpa pindah branch. DILARANG ubah kode / test / config / dokumen plan atau commit; hanya test plan, bagian yang disebut di bawah. Command tidak meninggalkan file di working tree.
 - Test dengan DB nyata (termasuk mutation check) jangan diputus (`timeout`, kill); setelah run cek schema / tabel sisa test: laporkan, jangan hapus sendiri.
-- Standar: `## Standar Bukti` di test plan (level bukti, mutasi, cara menjalankan mutasi, kriteria umum); builder memakai standar sama.
+- Standar: `## Standar Bukti` di <path absolut test-plan.md> (level bukti, mutasi, cara menjalankan mutasi, kriteria umum); builder memakai standar sama.
 - Mutation check wajib untuk tiap `**Mutasi:**` TC, ulangi sendiri (jangan percaya Executed changes); boleh tambah mutasi lain yang melanggar Expected; tanpa baris Mutasi pilih sendiri. Putaran perbaikan / temuan: hanya TC baru dan TC yang file test-nya berubah di putaran itu.
 - Baca: section `### TC-xx` yang disebut, `### Executed changes` phase terkait, `git diff <PRE>..<POST> -- . ':(exclude)<${BUBATR_HOME} relatif>'` (ada base putaran: diff penuh dari base putaran, `<PRE>..<POST>` cukup `--stat`). Kode lain seperlunya.
 - Per TC: (1) temukan test di `Bukti (rencana)` atau pengganti di Executed changes. (2) Assertion harus memeriksa Expected (nilai, error, side effect) termasuk kasus negatif, di Level bukti TC. FAIL: hanya cek "tidak error" / "tidak nil", assertion selalu benar, level lebih rendah, mutasi tidak membuat gagal (sebut mutasinya di Deviation Log), Expected diganti diam-diam. (3) Jalankan sendiri, jangan percaya Results builder; 0 test jalan atau ter-skip = FAIL. Integration: ikuti "Integration oleh Verifier" di <path absolut exec-verifier.md> untuk profil <Px>. Statis (ganti 1-3): periksa Expected dari kode sendiri termasuk pemakai lain yang terlewat, jalankan build / type-check di Pass criteria, DILARANG menjalankan perilakunya; `**Runtime:**` hilang atau menunjuk yang tidak ada = BLOCKED. (4) Centang Pass criteria terpenuhi; di `## Status TC` isi Bukti (nama aktual), Status (PASS / FAIL / BLOCKED), SHA = <POST>. (5) Bukan PASS, atau bukti beda dari rencana: baris Deviation Log (TC, Phase, Status, Deviasi, Catatan); FAIL kutip output / alasan konkret.

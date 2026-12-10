@@ -31,6 +31,7 @@ Alasan opt-out kosong → tanya user.
 3. Validasi: ADR ada; status `IMPLEMENTED` / `ABANDONED` → tolak `ADR sudah final. Buat ADR baru untuk wave refactor berikutnya.`; tanpa `Migration Plan` maupun `Keputusan` → `Migration Plan di ADR belum ada. Isi section Migration Plan terlebih dahulu.`
 4. Resolve template.
 5. Extract: `Keputusan` → `## Goal`; phases `Migration Plan` → draft phase; `Konsekuensi (Negatif)` + risk `## BUBAT-R Evidence Source` → `## Risk callouts`; inventory `Shape Implementasi` → `### Inventory being replaced / added`; `Status`, `Date`, `Owners` → header. Hitung **skor profil awal** + floor ([waktu penilaian](./plan-profile.md#waktu-penilaian)); ≤ 1 tanpa floor → tanya user soal [P0](./plan-profile.md#p0).
+   Phase yang menarget environment berjalan: cek ulang premis config-nya ([`adr.md`](./adr.md#protocol) › Config environment nyata). Berbeda dari ADR → berhenti, laporkan; `Unknown` → `## Risk callouts`.
 6. `<slug>` dari judul ADR (lowercase, spasi → `-`).
 7. Buat `${BUBATR_HOME}/STAGES/overlays/plans/` bila belum ada.
 8. Tulis plan.

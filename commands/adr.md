@@ -36,6 +36,7 @@ Output:
 6. Baca artifacts per resolution path di atas. Jika artifact tidak ada, skip dengan catatan.
 7. Filter evidence relevan ke scope `<title>` — jangan dump semua rows. Ikuti aturan di `overlays/refactor-lifecycle.md § 4. Evidence Relevance Filter`.
 8. **Cross-check kuantitatif:** jika ADR berisi file count, line count, atau method count yang juga disebutkan di research memo `## Canonical Summary` — verifikasi angkanya identik. Jika berbeda: gunakan angka yang punya kalkulasi eksplisit (research memo), dan catat perbedaannya. Jangan tulis angka baru tanpa kalkulasi yang dikutip.
+   - **Config environment nyata:** keputusan yang bergantung pada perilaku environment yang sudah berjalan (staging, sandbox) harus mencocokkan premisnya dengan config efektif: mode auth, feature flag, endpoint. Baca file env repo dan, bila bisa, instance yang berjalan: read-only, hanya key yang relevan, jangan cetak secret. Tulis nilai + sumbernya di `## BUBAT-R Evidence Source`; tidak terbaca: `Unknown`, jangan diasumsikan.
 9. Buat direktori `${BUBATR_HOME}/STAGES/overlays/adrs/` jika belum ada.
 10. Tulis file ADR dari template di `templates/adr/ADR-template.md`.
    - Baris pertama dokumen (sebelum `# ADR —`): `adr-code: <adr-code>`
