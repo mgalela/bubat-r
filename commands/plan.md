@@ -1,283 +1,89 @@
 # bubat-r plan
 
-Generate refactor plan dari ADR. Output mengikuti format refactor tasklist project target.
+Generate refactor plan dari ADR, format mengikuti refactor tasklist project target.
 
-Sumber utama tetap ADR. Issue files (mis. output [`lint-to-issues`](~/.claude/skills/lint2i/SKILL.md)) adalah **input opsional** via `--issues` — bisa jadi evidence tambahan untuk ADR, atau sumber berdiri sendiri kalau belum ada ADR.
-
-> **Mode `--issues`:** semua aturan issue (flags, protocol tambahan, parsing, phase derivation, gate command, lint config, coverage) ada di [`commands/plan-issues.md`](./plan-issues.md). File ini hanya jalur ADR murni.
-
-> **Quality gates:** setiap plan wajib memuat gate lint, coverage, dan integration test sesuai [`commands/plan-gates.md`](./plan-gates.md). Baca file itu sebelum menulis plan. Opt-out: `--no-gates "<alasan>"`.
-
-> **Test plan:** plan dari ADR selalu dibuat bersama test plan independen sesuai [`commands/test-plan.md`](./test-plan.md). Gates menjawab *seberapa banyak* yang dites; test plan menjawab *perilaku apa* yang harus terbukti. Opt-out: `--no-test-plan "<alasan>"`.
-
-> **Profil:** plan menilai profil risiko (P2 / P3 / P4) dan dari situ memilih lingkup test plan, mode verifikasi, dan effort subagent `exec` — aturan di [`commands/plan-profile.md`](./plan-profile.md). Override: `--profile <Px>`.
+- **Quality gates:** tiap plan wajib gate lint, coverage, integration — [`plan-gates.md`](./plan-gates.md), baca sebelum menulis plan.
+- **Test plan:** plan dari ADR selalu dibuat bersama test plan independen — [`test-plan.md`](./test-plan.md). Gates: *seberapa banyak* dites; test plan: *perilaku apa* terbukti.
+- **Profil:** risiko P2 / P3 / P4 memilih lingkup test plan, mode verify, effort subagent `exec` — [`plan-profile.md`](./plan-profile.md).
 
 ## Intent
 
 ```text
-bubat-r plan <adr-id>
-bubat-r plan ADR-2026-07-16-duckdb-primary-dwh
-bubat-r plan STAGES/overlays/adrs/ADR-2026-07-16-duckdb-primary-dwh.md
-```
-
-`<adr-id>` adalah filename tanpa extension, atau path relatif/absolut ke ADR file.
-
-Tambah issue sebagai input (detail → [`plan-issues.md`](./plan-issues.md)):
-
-```text
-bubat-r plan ADR-20260806-001 --issues docs/issues/INDEX.md   # ADR + issues
-bubat-r plan --issues docs/issues/INDEX.md                    # issues saja
-```
-
-Tanpa `--issues`, command berjalan mode ADR murni (dijelaskan di bawah).
-
-Opt-out (alasan wajib; kalau kosong, tanya user):
-
-```text
+bubat-r plan <adr-id | path-adr>
 bubat-r plan <adr-id> --no-gates "<alasan>"       # tanpa quality gates
 bubat-r plan <adr-id> --no-test-plan "<alasan>"   # tanpa test plan
+bubat-r plan <adr-id> --profile P3                # override, lihat plan-profile.md#override
+bubat-r plan <adr-id> --profile P2 "<alasan>"     # di bawah floor: alasan wajib
 ```
 
-Override profil (lihat [`plan-profile.md`](./plan-profile.md#override)):
-
-```text
-bubat-r plan <adr-id> --profile P3
-bubat-r plan <adr-id> --profile P2 "<alasan>"   # di bawah floor: alasan wajib
-```
+Alasan opt-out kosong → tanya user.
 
 ## Path Resolution
 
-Tentukan `${BUBATR_HOME}`.
-
-ADR file lookup:
-
-1. Jika argumen adalah path (mengandung `/`): resolve langsung.
-2. Jika argumen adalah ID: cari `${BUBATR_HOME}/STAGES/overlays/adrs/<adr-id>.md`.
-
-Template lookup (prioritas):
-
-1. Cari `docs/issues/CONTEXT.md` di project target root — jika ada, baca section `## Refactor Plan Template`.
-2. Jika tidak ada: gunakan `${BUBATR_HOME}/templates/refactor-plan/PLAN-template.md` (built-in).
-
-Output:
-
-- `${BUBATR_HOME}/STAGES/overlays/plans/PL-<adr-code>.md` — e.g. `PL-ADR-20260718-001.md`
-- Opsional short suffix: `PL-<adr-code>-<short>.md` — hanya jika user sediakan label pendek (≤30 char, no spaces)
-- `<adr-code>` diambil dari baris pertama ADR file (`adr-code: ADR-YYYYMMDD-NNN`)
-
-Naming di atas berlaku selama ada ADR — termasuk saat ADR dikombinasi dengan `--issues`. Naming untuk mode issue-only ada di [`plan-issues.md`](./plan-issues.md#output-naming-issue-only).
+- ADR: path → langsung; ID → `${BUBATR_HOME}/STAGES/overlays/adrs/<adr-id>.md`.
+- Template: `docs/issues/CONTEXT.md` project target kalau punya template sendiri (ikuti sepenuhnya); fallback [`templates/refactor-plan/PLAN-template.md`](../templates/refactor-plan/PLAN-template.md) — header, section, struktur phase, phase `Gate:`, checklist.
+- Output: `${BUBATR_HOME}/STAGES/overlays/plans/PL-<adr-code>.md`; `<adr-code>` dari baris 1 ADR (`adr-code: ADR-YYYYMMDD-NNN`), mis. `PL-ADR-20260718-001.md`.
 
 ## Protocol
 
-Jalur utama (mode ADR). Kalau `--issues` dipakai, jalankan juga protocol tambahan di [`plan-issues.md`](./plan-issues.md#protocol-tambahan).
-
 1. Tentukan `${BUBATR_HOME}`.
-2. Baca ADR file target.
-3. Validasi pre-condition:
-   - ADR file ada → lanjut.
-   - ADR status bukan `IMPLEMENTED` atau `ABANDONED` → lanjut. Jika ya: tolak dengan pesan `ADR sudah final. Buat ADR baru untuk wave refactor berikutnya.`
-   - ADR punya section `Migration Plan` atau minimal `Keputusan` → lanjut. Jika tidak ada keduanya: tulis `Migration Plan di ADR belum ada. Isi section Migration Plan terlebih dahulu.`
-4. Resolve template (lihat Template Lookup di atas).
-5. Extract dari ADR:
-   - `Keputusan` → `## Goal` di plan
-   - `Migration Plan` phases → draft phases di plan
-   - `Konsekuensi (Negatif)` + risk rows dari `## BUBAT-R Evidence Source` → `## Risk callouts`
-   - `Shape Implementasi` inventory table → `### Inventory being replaced / added`
-   - ADR `Status`, `Date`, `Owners` → header plan
-   - Hitung **skor profil awal** dan floor ([`plan-profile.md`](./plan-profile.md#waktu-penilaian)). Skor awal ≤ 1 tanpa floor → tanya user soal [P0](./plan-profile.md#p0) sebelum lanjut.
-6. Derive `<slug>` dari ADR title (lowercase, spasi → `-`).
-7. Buat direktori `${BUBATR_HOME}/STAGES/overlays/plans/` jika belum ada.
-8. Tulis refactor plan.
-9. Enforce Phase A rule: Phase A di generated plan selalu additive (schema / stub / DAO). Jika ADR Migration Plan Phase A bukan additive, tambah note di task: `⚠️ Pastikan phase ini additive — jangan cutover di Phase A.`
-10. Terapkan [quality gates](./plan-gates.md) (config, baseline, tiga lapis, phase `Gate:`). Lalu hitung **skor profil final** dengan faktor coverage dari baseline, tulis section `## Profil` dan baris header `**Profil:**` / `**Verify:**` / `**Model:**` / `**Effort:**` ([`plan-profile.md`](./plan-profile.md#output-di-plan)).
-11. Buat [test plan](#test-plan): jalankan Protocol [`test-plan.md`](./test-plan.md) terhadap plan ini, dengan lingkup TC dan effort penulis TC sesuai profil. Derivasi TC oleh subagent dengan context baru; TC dipetakan ke phase, task penulisan test ditambahkan ke plan.
-12. Enforce task granularity dan batas ukuran phase (lihat aturan di bawah). Kalau phase dipecah dan huruf diurutkan ulang, kolom `Phase` dan header TC di test plan ikut diganti. Profil P3: tentukan ulang `**Verify:**` dari jumlah phase kerja setelah pecah (≤ 3 → `final`, lebih → `phase`).
-13. Update `${BUBATR_HOME}/STAGES/A/00-workflow-status.md`:
-    - Update baris ADR di `## Active Refactoring Cycles`: isi kolom Plan = path ke plan file, kolom Test Plan = path test plan (atau `off`).
-14. Hitung jumlah phase di plan yang baru ditulis, lalu isi section `## Detail Plans` sesuai [Auto Detail](#auto-detail).
-15. Laporkan ke user: profil + skor, mode verify, jumlah phase, jumlah TC per tipe, hasil smoke-run integration, dan `external_writes`.
-
-## Test Plan
-
-Plan dan test plan dibuat berpasangan, tetapi ditulis oleh pihak berbeda:
-
-| | Plan | Test plan |
-|---|---|---|
-| Menjawab | bagaimana mengubah kode | bagaimana tahu hasilnya benar |
-| Sumber | ADR › Migration Plan, Shape Implementasi | ADR › Keputusan, Konsekuensi, Risk, contract kode |
-| Ditulis oleh | sesi `plan` | subagent context baru, tanpa membaca Tasks / Acceptance |
-| Dipakai oleh | builder subagent `exec` | builder (spesifikasi + pre-flight) dan verifier subagent `exec` |
-
-Yang independen adalah **derivasi** TC, bukan isinya. Builder membaca TC phase-nya dan [Standar Bukti](./test-plan.md#standar-bukti) yang sama dengan verifier (level bukti, mutasi), lalu memeriksa TC sebelum menulis kode ([Pre-flight TC](./exec.md#pre-flight-tc)).
-
-- Mode ADR dan ADR + `--issues`: wajib. Issue-only: tidak dibuat (`**Test plan:** off — issue-only`). `--no-test-plan "<alasan>"`: tidak dibuat.
-- Hasil yang terlihat di plan: baris header `**Test plan:**`, baris `**Test cases:**` di header phase, dan task `tulis test ... — bukti TC-xx` di phase kerja.
-- Task penulisan test dihitung dalam [Phase Size Limit](#phase-size-limit).
-- Status TC tidak ditulis di plan. Status ada di test plan dan diisi verifier saat `exec`.
-- Lingkup TC, batas TC per phase, mode verify, dan effort mengikuti [profil](./plan-profile.md#efek-profil).
+2. Baca ADR.
+3. Validasi: ADR ada; status `IMPLEMENTED` / `ABANDONED` → tolak `ADR sudah final. Buat ADR baru untuk wave refactor berikutnya.`; tanpa `Migration Plan` maupun `Keputusan` → `Migration Plan di ADR belum ada. Isi section Migration Plan terlebih dahulu.`
+4. Resolve template.
+5. Extract: `Keputusan` → `## Goal`; phases `Migration Plan` → draft phase; `Konsekuensi (Negatif)` + risk `## BUBAT-R Evidence Source` → `## Risk callouts`; inventory `Shape Implementasi` → `### Inventory being replaced / added`; `Status`, `Date`, `Owners` → header. Hitung **skor profil awal** + floor ([waktu penilaian](./plan-profile.md#waktu-penilaian)); ≤ 1 tanpa floor → tanya user soal [P0](./plan-profile.md#p0).
+6. `<slug>` dari judul ADR (lowercase, spasi → `-`).
+7. Buat `${BUBATR_HOME}/STAGES/overlays/plans/` bila belum ada.
+8. Tulis plan.
+9. Phase A selalu additive (schema / stub / DAO). Phase A ADR bukan additive → note di task: `⚠️ Pastikan phase ini additive — jangan cutover di Phase A.`
+10. Terapkan [quality gates](./plan-gates.md) (config, baseline, tiga lapis, phase `Gate:`). Hitung **skor profil final** (+ coverage baseline), tulis `## Profil` dan header `**Profil:**` / `**Verify:**` / `**Model:**` / `**Effort:**` ([output](./plan-profile.md#output-di-plan)).
+11. Buat test plan: Protocol [`test-plan.md`](./test-plan.md) terhadap plan ini, lingkup TC + effort penulis TC sesuai profil. Derivasi oleh subagent context baru; TC dipetakan ke phase, task penulisan test ditambahkan.
+12. Enforce [Task Granularity](#task-granularity-rules) dan [Phase Size Limit](#phase-size-limit). Huruf phase berubah → kolom `Phase` dan header TC test plan ikut. P3: tentukan ulang `**Verify:**` dari jumlah phase kerja setelah pecah (≤ 3 → `final`, lebih → `phase`).
+13. `${BUBATR_HOME}/STAGES/A/00-workflow-status.md` › `## Active Refactoring Cycles`, baris ADR: kolom Plan = path plan, Test Plan = path TP (atau `off`).
+14. Isi `## Detail Plans` sesuai [Auto Detail](#auto-detail), lalu `Est. token` ([Estimasi Token](#estimasi-token)).
+15. Laporkan: profil + skor, mode verify, jumlah phase, TC per tipe, hasil smoke-run integration, `external_writes`, total estimasi token.
 
 ## Estimasi Token
 
-Tabel `Phase status` selalu punya tujuh kolom, urutannya tetap:
-
-```markdown
-| Phase | Status | Commit SHA | Depends on | Est. token | Token | Durasi |
-|---|---|---|---|---|---|---|
-| A — <judul> | ⏳ pending | — | none | ~205k | — | — |
-```
-
-Isi `Est. token` **terakhir**, setelah test plan ditulis dan phase dipecah (jumlah task dan TC sudah final):
+Tabel `Phase status` tujuh kolom, urutan tetap (lihat template): `Phase | Status | Commit SHA | Depends on | Est. token | Token | Durasi`. Isi `Est. token` **terakhir**, setelah test plan ditulis dan phase dipecah:
 
 ```text
 builder  = 30k + 25k × jumlah task
-verifier = 50k + 15k × jumlah TC unit / integration / statis    (0 kalau tidak ada TC itu)
+verifier = 50k + 15k × jumlah TC unit / integration / statis    (0 kalau tidak ada)
 Est      = builder + verifier        dibulatkan ke 5k, ditulis ~NNNk
 ```
 
-- Verify `final`: per phase hanya `builder`; tulis perkiraan verifier final di bawah tabel. Verify `off`: hanya `builder`.
-- Kasar: dikalibrasi dari satu project, satu putaran, tanpa sesi koordinator. Phase yang butuh putaran perbaikan / temuan pernah memakai 2–4× estimasi (sebelum putaran ulang melanjutkan subagent dan re-run TC lama). Tulis satu baris itu di bawah tabel.
-- Di bawah tabel tulis dua total: `satu putaran` (jumlah `Est. token`) dan `dengan putaran temuan` (×1,7). Faktor ×1,7 baru dari satu sampel; sebut itu.
-- `Token` dan `Durasi` ditulis `—`; diisi [`exec`](./exec.md#pemakaian).
-- Laporkan total estimasi di jawaban akhir `plan`.
+- Verify `final`: per phase hanya `builder`, perkiraan verifier final di bawah tabel. Verify `off`: hanya `builder`.
+- Di bawah tabel: catatan kasar (kalibrasi satu project, satu putaran, tanpa sesi koordinator; phase dengan putaran perbaikan pernah 2–4×), dan dua total: `satu putaran` dan `dengan putaran temuan` (×1,7, dari satu sampel — sebut itu).
+- `Token` dan `Durasi` = `—`, diisi [`exec`](./exec.md#pemakaian).
 
 ## Auto Detail
 
-Auto detail berlaku kalau plan punya sumber ADR (termasuk ADR + `--issues`). Plan issue-only selalu satu file dengan placeholder di bawah, berapa pun jumlah phase-nya.
+Hanya plan bersumber ADR. **Phase kerja** = section phase di plan final tanpa judul `Gate:` (bukan jumlah phase `Migration Plan`), dihitung setelah pecah phase.
 
-- **5 phase kerja atau lebih** → otomatis jalankan seluruh Protocol [`plan-detail.md`](./plan-detail.md) terhadap plan tersebut, tanpa menunggu user. Hasil akhir: main plan sebagai index + status tracker, satu file per phase di `STAGES/overlays/plans/<plan-id>/`. Beri tahu user bahwa plan dibuat dalam bentuk detail beserta jumlah phase-nya.
-- **Kurang dari 5 phase kerja** (atau issue-only) → tetap satu file. Tulis placeholder:
-  ```markdown
-  ## Detail Plans
-
-  _Belum dibuat. Jalankan `bubat-r plan-detail <plan-id>` untuk generate per-phase detail files._
-  ```
-
-Jumlah phase kerja = jumlah section phase di plan final **tanpa** phase berjudul `Gate:`, bukan jumlah phase di `Migration Plan` ADR. Kalau plan jadi bentuk detail, phase `Gate:` ikut dapat file sendiri.
+- **≥ 5 phase kerja** → otomatis jalankan Protocol [`plan-detail.md`](./plan-detail.md) tanpa menunggu user: main plan jadi index + status tracker, satu file per phase (termasuk `Gate:`) di `STAGES/overlays/plans/<plan-id>/`. Beri tahu user + jumlah phase.
+- **< 5** → satu file, placeholder: `## Detail Plans` + `_Belum dibuat. Jalankan \`bubat-r plan-detail <plan-id>\` untuk generate per-phase detail files._`
 
 ## Task Granularity Rules
 
-Setiap task di generated plan harus punya tiga elemen:
+Tiap task wajib: **Target** (file path + symbol konkret, bukan "auth module"), **Aksi** (verb konkret: `extract`, `hapus`, `tulis ulang`, `pindahkan`, `tambah`, `update`), **Gate** (test pass, grep empty, build clean).
 
-1. **Target** — file path dan symbol konkret (bukan "auth module")
-2. **Aksi** — verb konkret: `extract`, `hapus`, `tulis ulang`, `pindahkan`, `tambah`, `update`
-3. **Gate** — cara verifikasi: test yang harus pass, grep yang harus return empty, build yang harus clean
+| Tidak diterima | Ganti dengan |
+|---|---|
+| "refactor auth middleware" | "extract `verifyToken()` dari `middleware/auth.go:45` ke `lib/jwt.go` — gate: `go build ./...` clean + `TestAuthMiddleware` pass" |
+| "update tests" | "update `TestDWHClient` di `client_test.go:12` — tambah case: nil db returns error" |
+| "cleanup old code" | "hapus `legacy/dwhduck_cli.go` — gate: `grep -r 'defaultDuckDBCLI' .` returns empty" |
+| "pisah module" | "buat `tools/dwhduck/go.mod` dengan `module dwhduck`, tambah `replace` ke root — gate: `cd tools/dwhduck && go mod tidy` clean" |
 
-Task yang terlalu abstrak tidak diterima:
-
-| Tidak diterima             | Harus diganti dengan                                                                                                                   |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| "refactor auth middleware" | "extract `verifyToken()` dari `middleware/auth.go:45` ke `lib/jwt.go` — gate: `go build ./...` clean + `TestAuthMiddleware` pass"      |
-| "update tests"             | "update `TestDWHClient` di `client_test.go:12` — tambah case: nil db returns error"                                                    |
-| "cleanup old code"         | "hapus `legacy/dwhduck_cli.go` — gate: `grep -r 'defaultDuckDBCLI' .` returns empty"                                                   |
-| "pisah module"             | "buat `tools/dwhduck/go.mod` dengan `module dwhduck`, tambah `replace` ke root module — gate: `cd tools/dwhduck && go mod tidy` clean" |
-
-Jika ADR Migration Plan sudah granular: salin langsung dan format sebagai checklist tasks.
-Jika ADR Migration Plan masih high-level: decompose per file/symbol yang disebutkan di `Shape Implementasi`.
-
-Junior developer harus bisa kerjakan satu task tanpa membaca seluruh ADR.
-
-Task atau gate yang menulis permanen di luar mesin (lihat `environment.external_writes` di [`plan-gates.md`](./plan-gates.md#lingkungan)) wajib diawali `⚠️ menulis permanen: <apa, ke mana>`.
-
-Plan dieksekusi di satu repo. ADR yang menyentuh repo lain: bagian itu ditulis di `Explicit non-goals` beserta dampaknya pada urutan merge / rollout.
-
-Aturan tambahan khusus task turunan issue ada di [`plan-issues.md`](./plan-issues.md#task-granularity--tambahan-issue).
+- Migration Plan ADR sudah granular → salin jadi checklist; masih high-level → decompose per file / symbol di `Shape Implementasi`. Junior harus bisa kerjakan satu task tanpa baca seluruh ADR.
+- Task / gate yang menulis permanen di luar mesin (`environment.external_writes`, [`plan-gates.md`](./plan-gates.md#config)) diawali `⚠️ menulis permanen: <apa, ke mana>`.
+- Satu plan = satu repo. Bagian ADR di repo lain → `Explicit non-goals` + dampak ke urutan merge / rollout.
 
 ## Phase Size Limit
 
-Satu phase harus selesai dalam satu context baru (satu subagent `bubat-r exec`).
+Satu phase selesai dalam satu context baru (satu subagent `bubat-r exec`).
 
-- **Maksimal 10 task per phase.** Item `### Acceptance` tidak dihitung.
-- Lebih dari 10 → pecah jadi beberapa phase. Jangan menggabungkan task atau membuatnya abstrak supaya muat.
-- Task kurang dari 10 tetapi berat (banyak file, rewrite besar, test suite lama) → boleh dipecah juga.
-- Titik potong: tiap phase hasil pecahan harus bisa di-commit sendiri dengan build dan gate hijau.
-- Huruf phase diurutkan ulang (A, B, C, ...), `Depends on`, tabel `Phase status`, dan kolom `Phase` di test plan ikut disesuaikan. Baris `**Test cases:**` ikut ke phase hasil pecahan yang memuat task bukti TC tersebut.
-- Total phase (termasuk phase `Gate:`) maksimal 26, satu huruf `A`–`Z`. Lebih dari itu: jangan tulis plan, laporkan jumlahnya ke user dan sarankan ADR / issue dipecah jadi beberapa plan.
+- **Maks 10 task per phase** (`### Acceptance` tidak dihitung). Lebih → pecah; jangan gabung / abstrakkan task supaya muat. Kurang dari 10 tapi berat (banyak file, rewrite besar, suite lama) → boleh pecah.
+- Tiap pecahan bisa di-commit sendiri dengan build dan gate hijau. Huruf diurutkan ulang (A, B, C, ...); `Depends on`, tabel `Phase status`, kolom `Phase` test plan ikut; `**Test cases:**` ikut ke pecahan yang memuat task bukti TC itu.
+- Total phase (termasuk `Gate:`) maks 10 (`A`–`J`). Lebih → jangan tulis plan, laporkan jumlahnya dan sarankan ADR.
 
-Pecah phase dilakukan sebelum hitungan [Auto Detail](#auto-detail).
-
-## Output: Refactor Plan File
-
-Format output mengikuti template yang ditemukan. Selalu ada header:
-
-```markdown
-**Companion to:** `STAGES/overlays/adrs/<adr-file>.md`
-**Generated by:** `bubat-r plan`
-**Date opened:** YYYY-MM-DD
-**Status:** ⏳ pending
-**Test plan:** `STAGES/overlays/test-plans/TP-<plan-id>.md`   <!-- atau: off — <alasan> -->
-**Profil:** P3 (skor 6)
-**Verify:** phase   <!-- phase | final | off -->
-**Model:** sonnet
-**Effort:** penulis TC high · builder medium · verifier medium
-```
-
-Kalau sumbernya issue saja (tanpa ADR), ganti baris `Companion to` dan tambah `Source mode` (lihat [`plan-issues.md`](./plan-issues.md)):
-
-```markdown
-**Companion to:** `docs/issues/INDEX.md` (24 issue)
-**Source mode:** issues
-**Generated by:** `bubat-r plan --issues`
-**Date opened:** YYYY-MM-DD
-**Status:** ⏳ pending
-**Test plan:** off — issue-only
-**Profil:** P1 — issue-only
-**Verify:** off
-**Model:** sonnet
-**Effort:** builder medium
-```
-
-Phase structure:
-
-```markdown
-## Phase A — <title>
-
-**Status:** ⏳ pending
-**Commit SHA:** —
-**Depends on:** none
-**Issues:** LI-20260806-007, LI-20260806-011   <!-- hanya kalau ada input issue -->
-**Test cases:** TC-03, TC-07   <!-- hanya kalau phase punya TC; diisi oleh test-plan -->
-
-### Summary
-
-<Apa yang dilakukan di phase ini — satu paragraf.>
-
-### Tasks
-
-- [ ] [target: file/symbol] [aksi konkret] — gate: [cara verifikasi]
-- [ ] [target] [aksi] — gate: [verifikasi]
-- [ ] tulis test `TestName` di `path_test` — bukti TC-03, TC-07 — gate: `<test cmd> -run TestName` pass
-
-### Acceptance
-
-- [ ] [kriteria terukur — angka, test pass/fail, grep result]
-- [ ] [kriteria terukur]
-
-### Planned changes
-
-<Daftar file/symbol yang akan berubah.>
-
-### Executed changes
-
-<Diisi setelah eksekusi.>
-
-### Results
-
-<Output acceptance check.>
-
-### Findings
-
-<Temuan tak terduga.>
-
-### Notes
-
-<Catatan untuk phase berikutnya.>
-```
-
-## Rule
-
-```text
-refactor plan harus bisa dikerjakan junior tanpa baca seluruh ADR
-```
-
-Jika project target punya `docs/issues/CONTEXT.md` dengan template sendiri: ikuti format target sepenuhnya.
-Built-in template `templates/refactor-plan/PLAN-template.md` hanya fallback jika target tidak punya template.
+**Rule:** refactor plan harus bisa dikerjakan junior tanpa baca seluruh ADR.
