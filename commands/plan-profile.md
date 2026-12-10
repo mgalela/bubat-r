@@ -10,7 +10,7 @@
 | Baseline coverage package disentuh | semua > 80% | terendah 50–80% | < 50%, package baru tanpa test, tidak terukur | tabel `## Quality gates`; gates off → 1 `asumsi` |
 | Risk ADR | ≤ 1 risk callout ringan | 2–3 | ≥ 4, atau evidence `Contradicted` / `Covered with Critical Risk` | `## Risk callouts`, `## BUBAT-R Evidence Source` |
 
-**Skor → profil:** 0–1 **P0 Ringan** (disarankan, lihat [P0](#p0)) · 2–4 **P2 Struktural** · 5–7 **P3 Standar** · ≥ 8 **P4 Kritis**. `P1` khusus issue-only ([`plan-issues.md`](./plan-issues.md)), bukan dari skor.
+**Skor → profil:** 0–1 **P0 Ringan** (disarankan, lihat [P0](#p0)) · 2–4 **P2 Struktural** · 5–7 **P3 Standar** · ≥ 8 **P4 Kritis**.
 **Floor** (menang atas skor): Reversibilitas = 2 → min **P4**; evidence `Contradicted` / `Covered with Critical Risk` → min **P3**; Domain = 2 → min **P3**. Gates off → maks **P3** (P4 butuh integration); skor / floor menuntut P4 → peringatan di `## Profil`, laporkan user.
 
 ### P0
@@ -38,7 +38,7 @@ Skor awal ≤ 1 dan tanpa floor: sebelum quality gates diterapkan, tanya user �
 `bubat-r plan <adr-id> --profile P3`, atau di bawah floor: `--profile P2 "<alasan>"` (alasan wajib; kosong → tanya user). Skor tetap dihitung dan ditulis, profil ditandai `override user`. Header boleh diedit manual sebelum `exec`.
 
 ## Output di Plan
-Header setelah `**Test plan:**` — `**Profil:** P3 (skor 6)`, `**Verify:** phase`, `**Model:** sonnet`, `**Effort:** penulis TC high · builder medium · verifier medium` (satu baris masing-masing). Issue-only: `**Profil:** P1 — issue-only` + `**Verify:** off`. `**Test plan:** off` (flag user): profil tetap dinilai, `**Verify:** off`. Section setelah `## Quality gates`:
+Header setelah `**Test plan:**` — `**Profil:** P3 (skor 6)`, `**Verify:** phase`, `**Model:** sonnet`, `**Effort:** penulis TC high · builder medium · verifier medium` (satu baris masing-masing). `**Test plan:** off` (flag user): profil tetap dinilai, `**Verify:** off`. Section setelah `## Quality gates`:
 
 ```markdown
 ## Profil
