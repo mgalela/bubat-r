@@ -24,7 +24,7 @@ Kerja:
 - Integration (hanya gates on): `up` / `down` dari `quality-gates.yaml` apa adanya (rebuild dari kode ini; down tanpa -v, tetap jalan walau gagal). Deployment sudah ada sebelum up, tidak sehat, bentrok port, atau tujuan bukan lokal (termasuk proxy / tunnel): BLOCKED. Dilarang ganti mock.
 
 Test case (dilewati kalau TC phase ini "-"):
-- Baca hanya section `### TC-xx` phase ini dan `## Standar Bukti` di <path absolut test-plan.md>; penuhi standar itu sebelum commit (verifier terpisah menilai dengan standar sama).
+- Baca hanya section `### TC-xx` phase ini di test plan, dan `## Standar Bukti` di <path absolut ${BUBATR_HOME}/commands/test-plan.md> (file command, bukan test plan); penuhi standar itu sebelum commit (verifier terpisah menilai dengan standar sama).
 - Pre-flight sebelum ubah kode. BLOCKED tanpa ubah kode kalau Expected bertentangan dengan kode / plan, punya dua bacaan yang menghasilkan test beda, menyebut symbol / env / route / role yang tidak ada dan tidak dibuat phase ini, atau tidak bisa dibuktikan di Level bukti-nya; satu baris per TC: `TC-xx: <masalah> — usul: <Expected / Level bukti / Mutasi pengganti>`. Keraguan yang tidak mengubah test: bacaan paling ketat, tulis di Findings.
 - Executed changes per TC: `TC-xx: <nama test>, level <...>; mutasi <...> → gagal` (+ lokasi kalau beda dari `Bukti (rencana)`). TC ternyata salah / mustahil: jangan diakali, tulis di Findings.
 

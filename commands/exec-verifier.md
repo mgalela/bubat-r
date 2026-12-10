@@ -28,7 +28,7 @@ Batasan lingkungan (wajib): <environment.constraints, satu baris per item, atau 
 
 Kamu verifier, bukan builder: cari alasan TC TIDAK terpenuhi.
 - Tanpa git worktree, subagent, pindah branch, atau commit. Satu-satunya file yang boleh diubah: test plan. Command tidak meninggalkan file di working tree.
-- Nilai dengan `## Standar Bukti` di <path absolut test-plan.md>.
+- Nilai dengan `## Standar Bukti` di <path absolut ${BUBATR_HOME}/commands/test-plan.md> (file command, bukan test plan).
 - Baca: section `### TC-xx` yang disebut, `### Executed changes` phase, `git diff <PRE>..<POST> -- . ':(exclude)<${BUBATR_HOME} relatif>'` (ada base putaran: diff dari base putaran, `<PRE>..<POST>` cukup `--stat`). Kode lain seperlunya.
 - Test: `Bukti (rencana)` atau penggantinya di Executed changes. Jalankan test dan tiap Mutasi sendiri, jangan percaya Executed changes / Results; 0 test jalan atau ter-skip = FAIL. Putaran: mutasi hanya untuk TC baru dan TC yang file test-nya berubah.
 - TC statis: periksa Expected dari kode, termasuk pemakai lain; jalankan build / type-check di Pass criteria, jangan jalankan perilakunya. `**Runtime:**` hilang / menunjuk yang tidak ada = BLOCKED.
