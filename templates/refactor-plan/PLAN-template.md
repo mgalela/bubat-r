@@ -8,9 +8,10 @@
 **Quality gates:** on
 **Test plan:** `STAGES/overlays/test-plans/TP-[plan-id].md`
 **Profil:** [P2|P3|P4] (skor [n])
-**Verify:** [phase|final|off]
+**Verify:** [phase|off]
 **Model:** sonnet
 **Effort:** penulis TC [medium|high] · builder medium · verifier [medium|high]
+<!-- Test plan off (flag user): `**Test plan:** off — <alasan>`, `**Verify:** off`. -->
 
 ---
 
@@ -114,6 +115,7 @@
 **Status:** ⏳ pending  
 **Commit SHA:** —  
 **Depends on:** none  
+**Issues:** [LI-YYYYMMDD-NNN, ... — hanya kalau ada input issue]  
 **Test cases:** [TC-01, TC-02 — diisi bubat-r test-plan; hapus baris kalau phase tanpa TC]
 
 ### Summary
@@ -229,6 +231,6 @@
 - [ ] `Findings` diisi — temuan tak terduga, keputusan eksekusi
 - [ ] `Notes` diisi — catatan untuk phase berikutnya (boleh kosong)
 - [ ] Jika Findings / Notes memengaruhi phase lain: tambah satu kalimat di header phase itu — `**Baca dulu:** Phase [X] › [Findings|Notes] — [inti temuan + dampaknya]`
-- [ ] TC phase ini `PASS` di test plan — diisi verifier / koordinator, bukan builder (Verify `final`: TC `unit` / `integration` diverifikasi setelah phase terakhir)
+- [ ] TC phase ini `PASS` di test plan — diisi verifier / koordinator, bukan builder
 - [ ] Status di tabel phase status diupdate ke `✔ done` + SHA + tanggal (`✅ merged` setelah merge)
 - [ ] Plan doc dan test plan di-commit di branch plan, terpisah dari commit kode: `docs([slug]): phase [N] — selesai`
