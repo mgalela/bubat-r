@@ -6,7 +6,7 @@ Companion [`exec.md`](./exec.md).
 
 Subagent context baru yang membuktikan TC `unit` / `integration` / `statis` terhadap `HEAD`, setelah [step 3c](./exec.md#protocol-koordinator) dan TC cek lulus.
 
-1. Spawn dengan [Prompt Verifier](#prompt-verifier), `POST` dari output `exec.sh check`.
+1. `exec.sh prompt <plan> <X> verifier` (sesudah `check`), spawn dengan path itu ([Prompt Subagent](./exec-ops.md#prompt-subagent)).
 2. `exec.sh verified <plan> <X>`. Verifier mengubah kode atau commit: berhenti.
 3. `FAIL` tanpa permintaan keputusan: **satu** putaran perbaikan. `PRE_R` = `HEAD` sekarang, [lanjutkan builder](./exec-ops.md#lanjutkan-subagent): `Putaran perbaikan. TC gagal: <TC-ID>. Baca Deviation Log test plan untuk TC itu, perbaiki kode / test, commit.` Ulangi `exec.sh check` dan TC cek. TC yang tadi `PASS`: [Re-run TC Lama](./exec-ops.md#re-run-tc-lama); sisanya + TC gagal → [lanjutkan verifier](./exec-ops.md#lanjutkan-subagent) dengan base `PRE_R`. Masih `FAIL`: berhenti, phase tetap `🚧 in progress`.
 4. `BLOCKED`: berhenti, laporkan; user memilih perbaiki TC, perbaiki kode, atau `WAIVED` + alasan di Deviation Log.
@@ -14,7 +14,7 @@ Subagent context baru yang membuktikan TC `unit` / `integration` / `statis` terh
 
 ### Prompt Verifier
 
-Baris `Integration:` pilih satu sesuai profil, hapus kalau TC phase tanpa `integration`:
+Template di bawah diisi `exec.sh prompt`; ubah placeholder = ubah `exec.sh` juga. Baris `Integration:` dipilih script sesuai profil, dihapus kalau TC phase tanpa `integration`:
 
 - P4: `jalankan up / test / down sendiri.`
 - Lain: `jangan up ulang; audit assertion terhadap Expected dan ### Results phase Gate: integration (pass / fail / skip). Results tidak di SHA = HEAD atau tanpa test itu: jalankan.`

@@ -15,6 +15,23 @@ Companion [`exec.md`](./exec.md): langkah mekanis koordinator, putaran, dan temu
 | `done <plan> <X> [--token n] [--durasi n] [file...]` | tolak kalau checkbox / TC tersisa; stempel `✔ done`, commit dokumen | 1 |
 | `doc <plan> "<message>" [file...]` | commit dokumen | |
 | `sisa <plan>` | tabel `Phase status`, TC belum lulus, item `**Keamanan.**` | |
+| `prompt <plan> <X> <builder\|verifier>` | rakit [prompt subagent](#prompt-subagent) ke file, cetak path-nya | 2 template / prasyarat |
+
+## Prompt Subagent
+
+Prompt builder / verifier **selalu** dirakit `exec.sh prompt`, jangan diketik atau diisi sendiri. Prompt spawn hanya: `Baca <path dari output> lalu kerjakan seluruh isinya sebagai instruksimu.` File prompt tidak perlu dibaca koordinator.
+
+Script mengisi plan, phase, TC, branch, `PRE` / `POST`, commit message, `environment.constraints`, path command, baris `Integration`. Yang dikirim koordinator:
+
+| Opsi | Kapan |
+|---|---|
+| `--batasan "<teks>"` (berulang) | batasan di luar `environment.constraints`; config tanpa `environment` |
+| `--tulis "<teks>"` | [tulisan permanen](#run-dengan-tulisan-permanen) yang diizinkan + batasnya |
+| `--msg "<commit message>"` | konvensi repo lain, putaran temuan |
+| `--pesan "<teks>"` | teks putaran saat harus spawn baru |
+| `--tc "TC-xx ..."` | verifier / builder untuk sebagian TC |
+| `--pre <SHA>`, `--putaran perbaikan\|temuan --base-r <PRE_R>` | verifier spawn baru di putaran (`--pre` = `PRE` phase semula) |
+| `--audit` | P4 tanpa run ulang (keputusan user) |
 
 ## Cek Anti-Akal
 
@@ -55,7 +72,7 @@ Temuan `Di luar TC` verifier, atau cacat nyata dari builder, wajib tercatat. Set
 1. Test plan: TC baru per temuan (`Sumber: verifier <X>`, baris `## Status TC` + section `### TC-xx`). Expected = perilaku yang bisa dibuktikan; kata mutlak hanya kalau tanpa pengecualian. `unit` wajib `**Level bukti:**` dan `**Mutasi:**` (`integration`: Mutasi boleh `-`) ([Standar Bukti](./test-plan.md#standar-bukti)); `celah-test` dari mutasi verifier → mutasi itu masuk `**Mutasi:**`.
 2. Semua TC phase ini kembali `⏳ pending` (termasuk yang `PASS`). Deviation Log `Putaran temuan <X>`: TC baru + keputusan user.
 3. Phase file: task `- [ ] … — bukti TC-xx`, TC di `**Test cases:**`, kosongkan checkbox `### Acceptance`, status `🚧 in progress` (juga di tabel plan).
-4. [Commit dokumen](./exec.md#state-plan), `exec.sh base` (= `PRE_R`), [lanjutkan builder](#lanjutkan-subagent) (terpaksa spawn baru: [Prompt Builder](./exec-builder.md#prompt-builder) + pesan sama). Commit message `refactor(<slug>): phase <X> — temuan <TC-ID, ...>`; temuan `lama` yang layak dibawa ke base: commit tersendiri.
+4. [Commit dokumen](./exec.md#state-plan), `exec.sh base` (= `PRE_R`), [lanjutkan builder](#lanjutkan-subagent) (terpaksa spawn baru: [`exec.sh prompt`](#prompt-subagent) `--pesan` teks yang sama). Commit message `refactor(<slug>): phase <X> — temuan <TC-ID, ...>`; temuan `lama` yang layak dibawa ke base: commit tersendiri.
 
    ```text
    Putaran temuan. Phase ini sudah pernah selesai dan dibuka lagi atas keputusan user.
@@ -71,7 +88,7 @@ TC phase sebelumnya tidak diverifikasi ulang (dijaga test suite di Acceptance); 
 
 ## Lanjutkan Subagent
 
-Putaran perbaikan / temuan melanjutkan builder / verifier phase yang sama lewat `SendMessage` (context masih ada); peran tidak ditukar. Catat ID / nama tiap subagent saat spawn; hanya subagent phase ini yang dilanjutkan. Pesan = teks putaran + `Aturan dari prompt awal tetap berlaku. Base putaran: <PRE_R>. Laporkan dengan format jawaban akhir yang sama.` (verifier: + `TC yang diverifikasi: <TC-ID, ...>`). Tidak bisa dilanjutkan (sesi baru, tidak ada di `ListAgents`, ditolak): spawn baru, prompt penuh + teks putaran, sebut di laporan. Model / effort tetap dari header. Pemakaian laporan lanjutan bisa kumulatif: tidak jelas → catat apa adanya, sebut di laporan.
+Putaran perbaikan / temuan melanjutkan builder / verifier phase yang sama lewat `SendMessage` (context masih ada); peran tidak ditukar. Catat ID / nama tiap subagent saat spawn; hanya subagent phase ini yang dilanjutkan. Pesan = teks putaran + `Aturan dari prompt awal tetap berlaku. Base putaran: <PRE_R>. Laporkan dengan format jawaban akhir yang sama.` (verifier: + `TC yang diverifikasi: <TC-ID, ...>`). Tidak bisa dilanjutkan (sesi baru, tidak ada di `ListAgents`, ditolak): spawn baru, `exec.sh prompt` + `--pesan` teks putaran, sebut di laporan. Model / effort tetap dari header. Pemakaian laporan lanjutan bisa kumulatif: tidak jelas → catat apa adanya, sebut di laporan.
 
 ## Re-run TC Lama
 
@@ -96,7 +113,7 @@ Keputusan user bisa menambah phase baru atau task + TC di phase yang ada. Koordi
 Phase yang `integration.up` / `test` (atau command lain) menulis permanen di luar mesin: ledger, tenant, antrean, layanan bersama, staging. Sumber: `environment.external_writes`; kosong / tidak ada: baca script `up` / `test` dan spec-nya (endpoint, tunnel `127.0.0.1` yang diteruskan, kontainer `*-stag_*`). Tulisan staging yang tidak bisa dihapus = permanen.
 
 1. Sebelum spawn builder: satu pesan ke user — apa, ke mana, tidak bisa dihapus; minta izin eksplisit untuk run ini plus **batas jumlah `up`** dan `test` penuh. Tanpa izin: phase tetap `⏳ pending`.
-2. Izin + batas masuk prompt builder (`Tulisan permanen di luar mesin`). `up` kedua dilarang; butuh lagi: `down`, `BLOCKED`, koordinator bertanya.
+2. Izin + batas masuk prompt builder lewat `exec.sh prompt … --tulis`. `up` kedua dilarang; butuh lagi: `down`, `BLOCKED`, koordinator bertanya.
 3. Builder **pre-flight sebelum `up` pertama**: baca kode (tanpa tulis ke luar) dan pastikan seed, fixture, template, asersi spec lama tidak usang terhadap plan dan base. Butuh izin tambahan (baca DB staging, tulisan tambahan, ubah seed / asersi): BLOCKED sebelum `up`.
 4. Profil P4 (verifier run ulang = tulisan ganda): tanya user — verifier run sendiri (dalam batas `up`), atau audit test + `### Results` tanpa run (Deviation Log TC: `diaudit tanpa run ulang, keputusan user <tanggal>`; Results wajib SHA, pass / fail / skip, nama test tiap TC). Tanpa jawaban: verifier tidak menyalakan deployment.
 5. Prasyarat jaringan (mis. tunnel) dinyalakan koordinator hanya atas permintaan user, loopback saja, dimatikan setelah phase. Gagal bukan karena plan (seed usang, cacat produksi lama): jangan diperbaiki diam-diam; seed / fixture / asersi hanya dengan izin user, cacat produksi jadi temuan (`lama`, `keamanan` bila uang / data).

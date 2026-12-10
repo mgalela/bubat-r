@@ -4,7 +4,7 @@ Companion [`exec.md`](./exec.md). Builder = satu subagent context baru per phase
 
 ## Prompt Builder
 
-Isi placeholder, kirim apa adanya. `<commit message>` = `refactor(<slug>): phase <X> — <judul phase>`, `<slug>` dari `Branch strategy`.
+Template di bawah diisi `exec.sh prompt <plan> <X> builder` ([Prompt Subagent](./exec-ops.md#prompt-subagent)); jangan diketik ulang. Ubah placeholder = ubah `exec.sh` juga. `<commit message>` = `refactor(<slug>): phase <X> — <judul phase>`, `<slug>` dari `Branch strategy`.
 
 ```text
 Kerjakan Phase <X> dari plan <path plan>. File phase: <path phase file atau section>.

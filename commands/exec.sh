@@ -8,6 +8,9 @@
 #   done     <plan> <X> [--token T] [--durasi D] [--msg M] [file ...]
 #   doc      <plan> <message> [file ...]       commit dokumen
 #   sisa     <plan>                            status phase, TC belum lulus, item keamanan
+#   prompt   <plan> <X> <builder|verifier>     rakit prompt subagent dari template exec-<peran>.md
+#            [--batasan T]... [--tulis T] [--pesan T] [--msg M] [--tc "TC-xx ..."]
+#            [--pre SHA] [--base-r SHA] [--putaran perbaikan|temuan] [--audit]
 #
 # Exit: 0 ok · 1 cek gagal · 2 salah pakai / prasyarat · 3 butuh keputusan user.
 # Env BUBATR_TRAILER: trailer commit (opsional).
@@ -15,10 +18,11 @@ set -uo pipefail
 
 die() { echo "exec.sh: $*" >&2; exit 2; }
 
-[ $# -ge 2 ] || die "pakai: exec.sh <start|base|check|verified|done|doc|sisa> <plan> ..."
+[ $# -ge 2 ] || die "pakai: exec.sh <start|base|check|verified|done|doc|sisa|prompt> <plan> ..."
 CMD=$1; PLAN_ARG=$2; shift 2
 [ -f "$PLAN_ARG" ] || die "plan tidak ada: $PLAN_ARG"
 
+CDIR=$(cd "$(dirname "$0")" && pwd -P)
 TOP=$(git rev-parse --show-toplevel 2>/dev/null) || die "bukan repo git"
 TOP=$(cd "$TOP" && pwd -P)
 PLAN=$(cd "$(dirname "$PLAN_ARG")" && pwd -P)/$(basename "$PLAN_ARG")
@@ -122,7 +126,117 @@ commit_docs() { # <message> [file ...]
   echo "commit dokumen: $(g rev-parse --short HEAD)"
 }
 
+# Isi blok ```text di bawah heading "Prompt <Peran>".
+template() { # <file> <heading>
+  awk -v h="^#+ $2\$" '$0 ~ h {f=1} f && /^[[:space:]]*```text/ {p=1; next} p && /^[[:space:]]*```/ {exit} p' "$1"
+}
+# Ganti placeholder di $T. Tidak ada = template berubah, berhenti.
+fill() { # <placeholder> <nilai>
+  local pat=$1 val=$2
+  [[ $T == *"$pat"* ]] || die "template berubah, placeholder tidak ada: $pat"
+  T=${T//"$pat"/$val}
+}
+env_constraints() {
+  awk '/^environment:/{f=1;next} /^[^ #]/{f=0}
+    f && /^  constraints:/{c=1; v=$0; sub(/^  constraints: */,"",v); sub(/ *#.*$/,"",v); if (v!="" && v!="[]") print "!inline"; next}
+    c && /^ *- /{sub(/^ *- */,""); if (!sub(/^"/,"") ) sub(/^\047/,""); sub(/["\047] *(#.*)?$/,""); print; next}
+    c && /^ *[A-Za-z_]+:/{c=0}' "$BHOME/quality-gates.yaml" 2>/dev/null
+}
+tc_type() { awk -F'|' -v id="$1" '/^## Status TC/{f=1;next} /^## /{f=0} f { i=$2; t=$5; gsub(/ /,"",i); gsub(/ /,"",t); if (i==id) print t }' "$TP"; }
+
 case $CMD in
+prompt)
+  [ $# -ge 2 ] || die "prompt <plan> <X> <builder|verifier>"; X=$1; ROLE=$2; shift 2; need_phase "$X"
+  case $ROLE in builder|verifier) ;; *) die "peran = builder | verifier" ;; esac
+  CONS=(); TULIS="tidak ada yang diizinkan"; PESAN=; CMSG=; TCS=; PRE=; BASE_R=; ROUND=; AUDIT=0
+  while [ $# -gt 0 ]; do
+    case $1 in --audit) AUDIT=1; shift; continue ;; esac
+    [ $# -ge 2 ] || die "opsi butuh nilai: $1"
+    case $1 in
+      --batasan) CONS+=("$2") ;; --tulis) TULIS=$2 ;; --pesan) PESAN=$2 ;; --msg) CMSG=$2 ;;
+      --tc) TCS=$2 ;; --pre) PRE=$2 ;; --base-r) BASE_R=$2 ;; --putaran) ROUND=$2 ;;
+      *) die "opsi tidak dikenal: $1" ;;
+    esac; shift 2
+  done
+  [ -n "$PRE" ] || PRE=$(state_read "$X" PRE)
+  [ -n "$PRE" ] || die "PRE tidak tercatat; jalankan start dulu atau pakai --pre"
+  BR=$(state_read "$X" BRANCH); [ -n "$BR" ] || BR=$(g branch --show-current)
+
+  CFG=$(env_constraints)
+  [ "$CFG" != '!inline' ] || die "environment.constraints inline tidak didukung; tulis sebagai list"
+  LIST=$( [ -z "$CFG" ] || echo "$CFG"; [ ${#CONS[@]} -eq 0 ] || printf '%s\n' "${CONS[@]}" )
+  [ -n "$LIST" ] || { LIST=-; echo "catatan: tanpa environment.constraints; susun dari komentar config, kirim lewat --batasan" >&2; }
+
+  PF=$(phase_file "$X")
+  if [ ! -f "$PF" ]; then PF="section \`## Phase $X\` di plan itu"; fi
+
+  shopt -u patsub_replacement 2>/dev/null
+  if [ "$ROLE" = builder ]; then
+    T=$(template "$CDIR/exec-builder.md" 'Prompt Builder')
+    [ -n "$T" ] || die "template builder tidak ada di $CDIR/exec-builder.md"
+    if [ -z "$TCS" ] && [ -n "$TP" ]; then
+      TCS=$(awk -F'|' -v p="$X" '/^## Status TC/{f=1;next} /^## /{f=0} f && $2 ~ /TC-/ { i=$2; ph=$3; gsub(/ /,"",i); gsub(/ /,"",ph); if (ph==p) print i }' "$TP")
+    fi
+    TCS=$(echo $TCS | sed 's/ /, /g'); [ -n "$TCS" ] || TCS=-
+    if [ -z "$CMSG" ]; then
+      TITLE=$(phase_text "$X" | grep -m1 -E "^#+ Phase $X( |\$)" | sed -E "s/^#+ Phase $X *(—|-|:)? *//")
+      CMSG="refactor($SLUG): phase $X${TITLE:+ — $TITLE}"
+    fi
+    fill '<path absolut ${BUBATR_HOME}/commands/test-plan.md>' "$CDIR/test-plan.md"
+    fill '${BUBATR_HOME}' "$BHOME"
+    fill '<X>' "$X"
+    fill '<path plan>' "$PLAN"
+    fill '<path phase file atau section>' "$PF"
+    fill '<path absolut TP-<plan-id>.md atau ->' "${TP:--}"
+    fill '<TC-ID, ... atau ->' "$TCS"
+    fill '<nama branch>' "$BR"
+    fill '<PRE>' "$PRE"
+    fill '<commit message>' "$CMSG"
+    fill '<external_writes yang diizinkan beserta batasnya, atau "tidak ada yang diizinkan">' "$TULIS"
+    fill '<environment.constraints, satu baris per item, atau ->' "$LIST"
+  else
+    T=$(template "$CDIR/exec-verifier.md" 'Prompt Verifier')
+    [ -n "$T" ] || die "template verifier tidak ada di $CDIR/exec-verifier.md"
+    [ -n "$TP" ] || die "plan tanpa test plan: tanpa verifier"
+    POST=$(state_read "$X" POST); [ -n "$POST" ] || die "POST tidak tercatat; jalankan check dulu"
+    [ -n "$TCS" ] || TCS=$(tc_open "$X" 'unit|integration|statis' | awk '{print $1}')
+    [ -n "$TCS" ] || die "tidak ada TC untuk verifier di phase $X"
+    INTEG=; IL=
+    for tc in $TCS; do [ "$(tc_type "$tc")" = integration ] && INTEG=1; done
+    L=$(echo "$T" | grep -m1 '^<Hanya putaran')
+    [ -n "$L" ] || die "template berubah: baris putaran tidak ada"
+    if [ -n "$ROUND" ]; then
+      [ -n "$BASE_R" ] || die "--putaran butuh --base-r"
+      fill "$L" "Putaran $ROUND. Base putaran: $BASE_R."
+    else fill "$L"$'\n' ""; fi
+    L='Integration: <baris sesuai profil>'
+    if [ -z "$INTEG" ]; then fill "$L"$'\n' ""
+    else
+      case $(header 'Profil') in
+        *P4*) [ "$AUDIT" = 1 ] || IL='jalankan up / test / down sendiri.' ;;
+      esac
+      [ -n "${IL:-}" ] || IL='jangan up ulang; audit assertion terhadap Expected dan ### Results phase Gate: integration (pass / fail / skip). Results tidak di SHA = HEAD atau tanpa test itu: jalankan.'
+      fill '<baris sesuai profil>' "$IL"
+    fi
+    fill '<path absolut ${BUBATR_HOME}/commands/test-plan.md>' "$CDIR/test-plan.md"
+    if [ -n "$HREL" ]; then fill '<${BUBATR_HOME} relatif>' "$HREL"
+    else fill " ':(exclude)<\${BUBATR_HOME} relatif>'" ""; fi
+    fill '<X>' "$X"
+    fill '<path absolut TP>' "$TP"
+    fill '<path plan>' "$PLAN"
+    fill '<path phase file / section>' "$PF"
+    fill '<nama branch>' "$BR"
+    fill '<PRE>' "$PRE"
+    fill '<POST>' "$POST"
+    fill '<TC-ID, ...>' "$(echo $TCS | sed 's/ /, /g')"
+    fill '<environment.constraints, satu baris per item, atau ->' "$LIST"
+  fi
+  [ -z "$PESAN" ] || T=$T$'\n\n'$PESAN
+  mkdir -p "$STATE_DIR"; OUT=$STATE_DIR/$ID-$X.$ROLE.md
+  printf '%s\n' "$T" > "$OUT"
+  echo "prompt: $OUT"
+  ;;
+
 start)
   [ $# -ge 1 ] || die "start <plan> <X>"; X=$1; shift; need_phase "$X"
   OK=0; MSG="docs($SLUG): phase $X — mulai"
