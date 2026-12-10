@@ -41,7 +41,7 @@ Saat `plan`: jalankan `environment.requires`, `lint.command`, `coverage.per_pack
 - Baris package dari `Planned changes` phase kerja; angka package lain di `### Results` Phase A.
 - Command gagal → `tidak terukur — <error>`, perbaikannya task Phase A.
 - **Smoke-run:** `up` → health check → `down` (tanpa `test`). `external_writes` tidak kosong atau `up` menyentuh layanan luar mesin → tanya user; ditolak → `belum terbukti`. Gagal → catat sebab, perbaikannya task `Gate: integration`, laporkan ke user.
-- **Lint besar** (mode ADR, > 50 temuan atau `Gate: lint` > 2 phase): sebelum menulis plan, beri tahu angka + perkiraan phase, tawarkan (1) 0 temuan seluruh repo (default) atau (2) utang lama ke plan issue-only (`lint-to-issues` → `plan --issues`), gate hanya package disentuh — header `**Quality gates:** on — lint scope: package disentuh (<alasan>)`. Jangan memilih sendiri.
+- **Lint besar** (> 50 temuan atau `Gate: lint` > 2 phase): sebelum menulis plan, beri tahu user angka temuan + perkiraan phase. Target tetap 0 temuan seluruh repo.
 
 ## Tiga Lapis
 
