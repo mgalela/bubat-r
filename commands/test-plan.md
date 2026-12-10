@@ -95,5 +95,5 @@ Template tanpa baris kosong agar ringkas; di file beri baris kosong antar blok. 
 |---|---|---|---|---|
 ```
 
-- Urutan kolom `## Status TC` tetap (`exec` membaca posisi, `Status` kolom ke-3). `Phase` hanya huruf. Status: `⏳ pending`, `PASS`, `FAIL`, `BLOCKED`, `WAIVED`. `PASS` / `FAIL` / `BLOCKED` hanya verifier ([`exec.md` › Verifier](./exec.md#verifier)); `cek` oleh koordinator ([TC cek](./exec.md#tc-cek)); `WAIVED` hanya keputusan user, alasan di Deviation Log. `**Execution status:**` (diisi koordinator `exec`): `⏳ pending` → `🚧 in progress` → `✔ pass` (semua `PASS` / `WAIVED`) atau `❌ fail`.
+- Urutan kolom `## Status TC` tetap (`exec` membaca posisi, `Status` kolom ke-3). `Phase` hanya huruf. Status: `⏳ pending`, `PASS`, `FAIL`, `BLOCKED`, `WAIVED`. `PASS` / `FAIL` / `BLOCKED` hanya verifier ([`exec.md` › Verifier](./exec-verifier.md#verifier)); `cek` oleh koordinator ([TC cek](./exec-ops.md#tc-cek)); `WAIVED` hanya keputusan user, alasan di Deviation Log. `**Execution status:**` (diisi koordinator `exec`): `⏳ pending` → `🚧 in progress` → `✔ pass` (semua `PASS` / `WAIVED`) atau `❌ fail`.
 - **Rule:** plan bilang cara membangun, test plan bilang cara membuktikan; yang membangun bukan yang membuktikan, tapi standar buktinya sama. Tiap TC wajib Expected yang bisa di-assert dan Pass criteria terukur.

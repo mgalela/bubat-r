@@ -54,7 +54,7 @@ Est      = builder + verifier        dibulatkan ke 5k, ditulis ~NNNk
 
 - Verify `final`: per phase hanya `builder`, perkiraan verifier final di bawah tabel. Verify `off`: hanya `builder`.
 - Di bawah tabel: catatan kasar (kalibrasi satu project, satu putaran, tanpa sesi koordinator; phase dengan putaran perbaikan pernah 2–4×), dan dua total: `satu putaran` dan `dengan putaran temuan` (×1,7, dari satu sampel — sebut itu).
-- `Token` dan `Durasi` = `—`, diisi [`exec`](./exec.md#pemakaian).
+- `Token` dan `Durasi` = `—`, diisi [`exec`](./exec-ops.md#pemakaian).
 
 ## Auto Detail
 
@@ -84,6 +84,6 @@ Satu phase selesai dalam satu context baru (satu subagent `bubat-r exec`).
 
 - **Maks 10 task per phase** (`### Acceptance` tidak dihitung). Lebih → pecah; jangan gabung / abstrakkan task supaya muat. Kurang dari 10 tapi berat (banyak file, rewrite besar, suite lama) → boleh pecah.
 - Tiap pecahan bisa di-commit sendiri dengan build dan gate hijau. Huruf diurutkan ulang (A, B, C, ...); `Depends on`, tabel `Phase status`, kolom `Phase` test plan ikut; `**Test cases:**` ikut ke pecahan yang memuat task bukti TC itu.
-- Total phase (termasuk `Gate:`) maks 10 (`A`–`J`). Lebih → jangan tulis plan, laporkan jumlahnya dan sarankan ADR.
+- Total phase (termasuk `Gate:`) maks 10 (`A`–`J`). Lebih → pecah, laporkan jumlahnya dan sarankan ADR.
 
 **Rule:** refactor plan harus bisa dikerjakan junior tanpa baca seluruh ADR.

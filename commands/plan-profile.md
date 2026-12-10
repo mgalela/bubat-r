@@ -29,7 +29,7 @@ Skor awal ≤ 1 dan tanpa floor: sebelum quality gates diterapkan, tanya user �
 | Effort penulis TC · builder · verifier | medium · medium · medium | high · medium · medium | high · medium · high |
 | Integration oleh verifier | audit test + Results `Gate: integration` di SHA sama, tanpa up ulang | sama P2 | up / test / down ulang |
 
-- TC `cek` tidak dihitung batas, tanpa subagent: koordinator `exec` menjalankan ([`exec.md` › TC cek](./exec.md#tc-cek)). Batas terlampaui → prioritas Risk callout, lalu negatif; sisanya `## Di luar cakupan`, alasan `batas profil <Px>`. TC dari [temuan di luar TC](./exec.md#temuan-di-luar-tc) tidak dihitung.
+- TC `cek` tidak dihitung batas, tanpa subagent: koordinator `exec` menjalankan ([`exec.md` › TC cek](./exec-ops.md#tc-cek)). Batas terlampaui → prioritas Risk callout, lalu negatif; sisanya `## Di luar cakupan`, alasan `batas profil <Px>`. TC dari [temuan di luar TC](./exec-ops.md#temuan-di-luar-tc) tidak dihitung.
 - Model semua subagent: header `**Model:**`, default `sonnet`; `plan` tidak memilih model lain sendiri, user boleh ubah.
 - **Verify** `phase`: verifier setelah tiap phase ber-TC `unit` / `integration` / `statis`; phase `✔ done` bila TC-nya `PASS`. `final`: tanpa verifier per phase (`cek` tetap per phase oleh koordinator); setelah phase terakhir, verifier periksa semua TC sekaligus; jangan merge phase sebelum test plan `✔ pass`. Lebih murah, tapi cacat awal ketahuan di akhir. `off`: test plan off, tanpa verifier.
 - Profil tidak mengubah effort sesi `plan`; jangan sarankan plan ulang karena effort (kedalaman ditangani effort penulis TC / verifier).
