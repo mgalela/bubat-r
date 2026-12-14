@@ -4,7 +4,7 @@ Eksekusi refactor plan phase demi phase. Koordinator (sesi utama) hanya mengatur
 
 ## Intent
 
-`bubat-r exec <plan-id> [A | A-C]` — `<plan-id>` = filename tanpa extension atau path plan; tanpa phase = semua yang belum selesai (maks 3 per sesi, [Batas Sesi](#batas-sesi)). Phase = satu huruf `A`–`Z` ([`plan.md`](./plan.md#phase-size-limit)), rentang inklusif urut alfabet; huruf tidak ada di plan: berhenti. Izin dari command ini: spawn builder / verifier, ubah kode sesuai plan, commit per phase (kode + dokumen, di branch plan), build / up / down deployment test lokal `integration` di `quality-gates.yaml` (bukan deploy). **Tidak** termasuk: push, merge, deploy, dan `environment.external_writes` (izin user tiap run, [Tulisan Permanen](./exec-ops.md#run-dengan-tulisan-permanen)). Header `**Quality gates:** off`: izin ini tidak berlaku.
+`bubat-r exec <plan-id> [A | A-C]` — `<plan-id>` = filename tanpa extension atau path plan; tanpa phase = semua yang belum selesai (ikut [Batas Sesi](#batas-sesi)). Phase = satu huruf `A`–`Z` ([`plan.md`](./plan.md#phase-size-limit)), rentang inklusif urut alfabet; huruf tidak ada di plan: berhenti. Izin dari command ini: spawn builder / verifier, ubah kode sesuai plan, commit per phase (kode + dokumen, di branch plan), build / up / down deployment test lokal `integration` di `quality-gates.yaml` (bukan deploy). **Tidak** termasuk: push, merge, deploy, dan `environment.external_writes` (izin user tiap run, [Tulisan Permanen](./exec-ops.md#run-dengan-tulisan-permanen)). Header `**Quality gates:** off`: izin ini tidak berlaku.
 
 Path: plan `${BUBATR_HOME}/STAGES/overlays/plans/<plan-id>.md`; phase file `…/plans/<plan-id>/phase-<X>.md` (tidak ada: section `## Phase <X>` di plan); test plan dari header `**Test plan:**` (`…/test-plans/TP-<plan-id>.md`). TC milik phase = baris `## Status TC` dengan `Phase` = huruf itu.
 
@@ -41,7 +41,7 @@ Satu branch per plan; semua commit phase berurutan di sana. Koordinator yang bua
 
 ## Batas Sesi
 
-Context koordinator menumpuk tiap phase. **Maks 3 phase per sesi** (resume dan putaran tidak dihitung). Phase ketiga selesai dan masih ada sisa: jangan `start` berikutnya. Pastikan keputusan user yang baru ada di chat sudah tercatat di plan (`## Keputusan lanjutan`) atau Deviation Log, `exec.sh doc` kalau ada perubahan, lapor (step 6, tanpa sapu test plan), lalu minta user membuka sesi baru (`/clear`) dan menjalankan `bubat-r exec <plan-id> [sisa phase]`. Lanjut di sesi yang sama hanya kalau user memintanya.
+Bila user tidak sertakan opsi list phase-nya, maka **Maks 3 phase per sesi** (resume dan putaran tidak dihitung); lebih dari itu jangan `start` berikutnya. Pastikan keputusan user yang baru ada di chat sudah tercatat di plan (`## Keputusan lanjutan`) atau Deviation Log, `exec.sh doc` kalau ada perubahan, lapor (step 6, tanpa sapu test plan), lalu minta user membuka sesi baru (`/clear`) dan menjalankan `bubat-r exec <plan-id> [sisa phase]`. Lanjut di sesi yang sama hanya kalau user memintanya.
 
 ## State Plan
 

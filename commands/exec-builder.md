@@ -20,6 +20,7 @@ Kerja:
 - Tanpa git worktree, subagent, push / merge / deploy. Jangan ubah isi test plan, `Phase status`, `Detail Plans`, header `**Status:**` / `**Commit SHA:**`.
 - Anti-Akal (koordinator memeriksa diff): kecuali tertulis di task, dilarang suppression, ubah file `protected` / `quality-gates.yaml`, skip / only / hapus test, test tanpa assertion berarti, longgarkan acceptance. Test terpaksa skip di mode tertentu: sebut di Findings.
 - Gate test: 0 test jalan atau ter-skip = gagal, pakai env / mode yang menjalankannya. Tidak bisa dijalankan di sini: BLOCKED. Test DB nyata jangan diputus (`timeout`, kill), run panjang pecah per package; sisa schema / data dilaporkan, jangan dihapus.
+- Jalankan hanya command gate yang disebut Tasks / Acceptance phase ini. Tabel `Quality gates` dan `quality-gates.yaml` = acuan command / baseline / target, bukan daftar yang harus dijalankan.
 - Command gate tidak meninggalkan file di working tree; output panjang → $TMPDIR, baca ringkasannya.
 - Integration (hanya gates on): `up` / `down` dari `quality-gates.yaml` apa adanya (rebuild dari kode ini; down tanpa -v, tetap jalan walau gagal). Deployment sudah ada sebelum up, tidak sehat, bentrok port, atau tujuan bukan lokal (termasuk proxy / tunnel): BLOCKED. Dilarang ganti mock.
 

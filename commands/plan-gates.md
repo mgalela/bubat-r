@@ -59,7 +59,17 @@ Masuk `### Acceptance`, `{base}` = commit sebelum phase (`PRE`): `lint.new_comma
 2. `Gate: coverage`: tambah test; disentuh > `min_percent`, lain >= baseline, total >= baseline (tanpa toleransi).
 3. `Gate: integration`: tulis dan jalankan integration test.
 
-Urut setelah phase kerja, judul wajib diawali `Gate:` (`## Phase <X> — Gate: lint`). Patuhi [Phase Size Limit](./plan.md#phase-size-limit) dan [Task Granularity](./plan.md#task-granularity-rules); terlalu besar → pecah per package (`Gate: coverage (api)`). Task wajib sebut file / fungsi. Perubahan kode di gate coverage / integration: lint tetap 0, coverage tetap memenuhi.
+Urut setelah phase kerja, judul wajib diawali `Gate:` (`## Phase <X> — Gate: lint`). Patuhi [Phase Size Limit](./plan.md#phase-size-limit) dan [Task Granularity](./plan.md#task-granularity-rules); terlalu besar → pecah per package (`Gate: coverage (api)`). Task wajib sebut file / fungsi.
+
+**Satu gate, satu pemilik.** Tasks / Acceptance phase `Gate:` hanya menjalankan gate miliknya; gate lain hanya sebatas yang bisa dirusak diff-nya:
+
+| Phase | Gate sendiri | Tambahan | Tidak dijalankan |
+|---|---|---|---|
+| `Gate: lint` | `lint.command` | build, test suite | coverage (dicek `Gate: coverage`), integration |
+| `Gate: coverage` | `coverage.per_package`, `coverage.total` | `lint.new_command` | `lint.command`, integration |
+| `Gate: integration` | `up` / `test` / `down` | `lint.new_command`; coverage hanya kalau kode non-test berubah | `lint.command` |
+
+Di phase mana pun, run coverage yang lulus sudah membuktikan test suite pass; jangan tulis task / acceptance test terpisah untuk suite yang sama.
 
 ## Anti-Akal
 
