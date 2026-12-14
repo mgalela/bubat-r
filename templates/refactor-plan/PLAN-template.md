@@ -172,8 +172,7 @@
 ### Acceptance
 
 - [ ] `[lint.command]` exit 0, 0 temuan
-- [ ] build clean, test suite pass
-- [ ] coverage total >= baseline − toleransi
+- [ ] build clean, test suite pass (tanpa ukur coverage)
 
 ## Phase [Y] — Gate: coverage
 
@@ -189,7 +188,7 @@
 
 - [ ] `[coverage.per_package]`: package disentuh > [min_percent]%, package lain >= baseline
 - [ ] `[coverage.total]` >= [baseline total]% (tanpa toleransi)
-- [ ] `[lint.command]` tetap 0 temuan
+- [ ] `[lint.new_command]` 0 temuan
 
 ## Phase [Z] — Gate: integration
 
@@ -206,7 +205,7 @@
 ### Acceptance
 
 - [ ] integration: [N] pass, 0 fail, 0 skip (tulis di Results)
-- [ ] `[lint.command]` tetap 0 temuan, coverage tetap memenuhi target Phase [Y]
+- [ ] diff phase mengubah kode non-test: `[lint.new_command]` 0 temuan dan coverage tetap memenuhi target Phase [Y]; diff hanya test: `[lint.new_command]` saja
 
 ---
 

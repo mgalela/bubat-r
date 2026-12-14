@@ -11,7 +11,8 @@ lint:
 
 coverage:
   # Satu baris per package: "<package> ... <persen>%".
-  per_package: "go test -cover ./..."
+  # Flag harus sama dengan total: run kedua kena cache Go. -cover punya cache terpisah (suite jalan 2x).
+  per_package: "go test -coverprofile=${TMPDIR:-/tmp}/bubatr-cover.out ./..."
   # Satu angka total repo. Profile ditulis di luar working tree.
   total: "go test -coverprofile=${TMPDIR:-/tmp}/bubatr-cover.out ./... >/dev/null && go tool cover -func=${TMPDIR:-/tmp}/bubatr-cover.out | tail -1"
   min_percent: 90          # target package yang disentuh phase kerja (lihat plan-gates.md › Target)
